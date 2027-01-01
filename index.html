@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -188,13 +187,16 @@
     .token-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
     .token-chip { font-size: 0.76rem; padding: 3px 8px; border-radius: 6px; font-weight: 600; }
     .hidden { display: none !important; }
+    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible {
+      outline: 3px solid #1769aa; outline-offset: 2px;
+    }
   </style>
 </head>
 <body>
 
   <header>
     <h1>UK Low FODMAP Scanner</h1>
-    <p>v9 (Single File) &bull; Auto barcode scan &bull; Smart portion limits &bull; Physical UK shops</p>
+    <p>v10 (Prototype) &bull; Auto barcode scan &bull; Evidence-aware ingredient checks &bull; Physical UK shops</p>
   </header>
 
   <main>
@@ -279,8 +281,8 @@
         </div>
         <p id="cache-stats" class="muted small" style="margin-bottom:8px;"></p>
         <ul class="muted small" style="padding-left:18px; display:grid; gap:7px;">
-          <li><strong style="color:var(--green);">🟢 GREEN (Low FODMAP):</strong> Ingredients are generally considered low FODMAP (no certification stamp required). If portion caps apply, only the <strong>single strictest product limit</strong> is shown in bold—<strong>do not exceed it, as larger amounts can trigger symptoms.</strong></li>
-          <li><strong style="color:var(--amber);">🟠 AMBER (Uncertified / Review):</strong> Some ingredients could not be confirmed low FODMAP online (or vary by processing/flavouring). Expand the review drawer to check them and decide for yourself.</li>
+          <li><strong style="color:var(--green);">🟢 GREEN (Rule-based screen):</strong> No recognised high-FODMAP trigger or unknown ingredient was found by the local rules. This is a screening result, not laboratory verification or a guarantee of personal tolerance. Any portion limits are shown separately.</li>
+          <li><strong style="color:var(--amber);">🟠 AMBER (Unverified / Review):</strong> One or more ingredients lack adequate evidence. General web or community database matches do not establish FODMAP content or a tested serving.</li>
           <li><strong style="color:var(--red);">🔴 RED (Not Low FODMAP):</strong> Contains a high-FODMAP trigger (no safe portion recommended).</li>
         </ul>
       </div>
@@ -297,10 +299,10 @@
   <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script>
-    const APP_VERSION = 9;
-    const HISTORY_KEY = "uk_fodmap_scan_history_v9";
-    const ONLINE_CACHE_KEY = "uk_fodmap_online_ingredient_cache_v4";
-    const OPEN_DB_CACHE_KEY = "uk_fodmap_open_dbs_v1";
+    const APP_VERSION = 10;
+    const HISTORY_KEY = "uk_fodmap_scan_history_v10";
+    const ONLINE_CACHE_KEY = "uk_fodmap_online_ingredient_cache_v5";
+    const OPEN_DB_CACHE_KEY = "uk_fodmap_open_dbs_v2";
     const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
     const UK_SHOPS = [
@@ -681,7 +683,7 @@
       if ("BarcodeDetector" in window) {
         try {
           const supported = await BarcodeDetector.getSupportedFormats();
-          const needed = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"].filter((f) => supported.includes(f));
+          const needed = ["ean_13", "ean_8", "upc_a", "code_128"].filter((f) => supported.includes(f));
           if (needed.includes("ean_13")) nativeDetector = new BarcodeDetector({ formats: needed });
         } catch {
           nativeDetector = null;
@@ -738,6 +740,11 @@
         sum += digits[i] * (pos % 2 === 1 ? 3 : 1);
       }
       return check === (10 - (sum % 10)) % 10;
+    }
+
+    function normalizeValidatedBarcode(value) {
+      const code = String(value || "").trim();
+      return /^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(code) && isValidBarcodeCheckDigit(code) ? code : null;
     }
 
     function tokenizeIngredientsWithMeta(rawText) {
@@ -854,28 +861,14 @@
 
       const dbMatch = findInOpenFodmapIndex(token);
       if (dbMatch) {
-        if (dbMatch.level === "high") {
-          return {
-            status: "red",
-            token,
-            group: dbMatch.fodmapTypes?.length ? dbMatch.fodmapTypes.join(" / ") : "High FODMAP",
-            item: dbMatch.name,
-            onlineSource: dbMatch.source
-          };
-        }
-        if (dbMatch.level === "moderate" || dbMatch.serving) {
-          return {
-            status: "portion",
-            token,
-            label: dbMatch.name,
-            maxGrams: extractLeadingGrams(dbMatch.serving),
-            maxPortion: dbMatch.serving ? `Max ${dbMatch.serving} per meal` : "Keep to a modest single serving",
-            explicitPct,
-            orderIndex,
-            onlineSource: dbMatch.source
-          };
-        }
-        return { status: "safe", token, onlineSource: dbMatch.source };
+        // Community/open datasets are useful leads, but their entries are not
+        // independently verified here. Do not turn a generic "low" label into green.
+        return {
+          status: "unknown",
+          token,
+          reason: `Listed in ${dbMatch.source}, but the serving and evidence could not be independently verified.`,
+          onlineSource: dbMatch.source
+        };
       }
 
       for (const rule of AMBIGUOUS_UK_TERMS) {
@@ -962,35 +955,21 @@
       return null;
     }
 
-    function estimateIngredientPct(hit, offFlat, nutriments, totalTokenCount) {
+    function estimateIngredientPct(hit, offFlat) {
+      // Only a percentage explicitly printed on the ingredient list or supplied as
+      // an exact Open Food Facts ingredient percentage can support product maths.
       if (typeof hit.explicitPct === "number" && hit.explicitPct > 0 && hit.explicitPct <= 100) {
         return { pct: hit.explicitPct, exact: true };
       }
 
       const tokLower = hit.token.toLowerCase();
       const labelLower = (hit.label || "").toLowerCase();
-      const offMatch = offFlat.find(
-        (x) => x.text === tokLower || x.text.includes(tokLower) || tokLower.includes(x.text) || (labelLower && x.text.includes(labelLower))
+      const offMatch = offFlat.find((x) => normalizeLookupKey(x.text) === normalizeLookupKey(tokLower) ||
+        (labelLower && normalizeLookupKey(x.text) === normalizeLookupKey(labelLower))
       );
-
-      if (offMatch) {
-        if (offMatch.percent && offMatch.percent > 0) return { pct: offMatch.percent, exact: true };
-        if (offMatch.percentEstimate && offMatch.percentEstimate > 0) {
-          let est = offMatch.percentEstimate;
-          if (hit.isSugar && typeof nutriments?.sugars_100g === "number" && nutriments.sugars_100g > 0) {
-            const cap = hit.orderIndex >= 2 ? nutriments.sugars_100g * 0.45 : nutriments.sugars_100g / 0.8;
-            est = Math.min(est, cap);
-          }
-          return { pct: est, exact: false };
-        }
+      if (offMatch && typeof offMatch.percent === "number" && offMatch.percent > 0 && offMatch.percent <= 100) {
+        return { pct: offMatch.percent, exact: true };
       }
-
-      if (hit.isSugar && typeof nutriments?.sugars_100g === "number" && nutriments.sugars_100g > 0) {
-        const sugarCap = hit.orderIndex >= 2 ? nutriments.sugars_100g * 0.4 : nutriments.sugars_100g * 1.1;
-        return { pct: Math.min(100, Math.max(1, sugarCap)), exact: false };
-      }
-
-      if (totalTokenCount === 1) return { pct: 100, exact: true };
       return { pct: null, exact: false };
     }
 
@@ -1004,26 +983,9 @@
       const isTortilla = isTortillaChipProduct(productMeta);
 
       const evaluated = portionHits.map((hit) => {
-        // Monash tested plain corn tortilla chips directly at 50g (~20 chips)
-        if (hit.isCornKernels && isTortilla) {
-          const chipWeight = unitInfo && unitInfo.unitWord === "chip" ? unitInfo.unitGrams : 2.5;
-          const chipsCount = Math.floor(50 / chipWeight);
-          return {
-            ...hit,
-            label: "Corn Tortilla Chips",
-            maxGrams: 50,
-            pct: 100,
-            exactPct: true,
-            isDirectMonashServe: true,
-            maxProductGrams: 50,
-            maxUnits: chipsCount,
-            unitInfo: { unitWord: "chip", unitGrams: chipWeight, isEstimatedUnit: unitInfo?.isEstimatedUnit },
-            packGrams
-          };
-        }
 
         const maxIngGrams = hit.maxGrams;
-        const { pct, exact } = estimateIngredientPct(hit, offFlat, nutriments, totalTokenCount);
+        const { pct, exact } = estimateIngredientPct(hit, offFlat);
 
         let maxProductGrams = null;
         if (maxIngGrams && pct && pct > 0) maxProductGrams = (maxIngGrams / pct) * 100;
@@ -1167,67 +1129,23 @@
     }
 
     function evaluateOnlineEvidence(token, { wikiTitle, wikiUrl, wikiText, wikiCategories, wikidataDesc, offCanonical, epmcSnippet, epmcUrl }) {
-      const combinedTitleAndCanonical = `${wikiTitle} ${offCanonical}`.trim();
-      const shortSummary = wikiText ? wikiText.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ") : wikidataDesc;
+      const summary = wikiText ? wikiText.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ") : (wikidataDesc || "");
+      const sources = [];
+      if (wikiUrl) sources.push(`Wikipedia: ${wikiTitle || token}`);
+      if (epmcUrl) sources.push("Europe PMC literature search");
+      if (offCanonical) sources.push(`Open Food Facts taxonomy: ${offCanonical}`);
+      const context = summary || epmcSnippet || "";
 
-      if (combinedTitleAndCanonical) {
-        for (const rule of HIGH_FODMAP_TRIGGERS) {
-          if (rule.regex.test(wikiTitle) || rule.regex.test(offCanonical)) {
-            return { status: "red", group: rule.group, item: `${rule.item} (via ${wikiTitle || offCanonical})`, onlineSource: "Wikipedia / Taxonomy Synonym", sourceUrl: wikiUrl };
-          }
-        }
-        if (SAFE_INGREDIENTS_REGEX.test(wikiTitle) || SAFE_INGREDIENTS_REGEX.test(offCanonical)) {
-          return { status: "safe", onlineSource: "Wikipedia / Taxonomy Synonym" };
-        }
-        for (const rule of PORTION_CAPPED_RULES) {
-          if (rule.regex.test(wikiTitle) || rule.regex.test(offCanonical)) {
-            return { status: "portion", label: rule.label, maxGrams: rule.maxGrams, isSugar: Boolean(rule.isSugar), isCornKernels: Boolean(rule.isCornKernels), maxPortion: rule.maxPortion, onlineSource: "Wikipedia / Taxonomy Synonym" };
-          }
-        }
-        const dbHit = findInOpenFodmapIndex(wikiTitle) || findInOpenFodmapIndex(offCanonical);
-        if (dbHit) {
-          if (dbHit.level === "high") {
-            return { status: "red", group: (dbHit.fodmapTypes || ["High FODMAP"]).join(" / "), item: `${dbHit.name} (via ${wikiTitle})`, onlineSource: dbHit.source };
-          }
-          if (dbHit.level === "moderate" || dbHit.serving) {
-            return { status: "portion", label: dbHit.name, maxGrams: extractLeadingGrams(dbHit.serving), maxPortion: dbHit.serving ? `Max ${dbHit.serving} per meal` : "Keep to a modest single serving", onlineSource: dbHit.source };
-          }
-          return { status: "safe", onlineSource: dbHit.source };
-        }
-      }
-
-      const combinedLit = `${wikiText} ${epmcSnippet}`;
-      if (combinedLit) {
-        const escapedTok = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const explicitHigh = new RegExp(`(${escapedTok}|this (food|fruit|berry|compound|sugar|polyol|fibre|fiber))[^.]{0,110}\\b(high[- ]fodmap|high in fodmap|high in sorbitol|contains? high levels? of fodmap|fodmap trigger)\\b`, "i");
-        const explicitLow = new RegExp(`(${escapedTok}|this (food|compound|ingredient))[^.]{0,110}\\b(low[- ]fodmap|low in fodmap|free of fodmap|fodmap[- ]free|negligible fodmap)\\b`, "i");
-
-        if (explicitHigh.test(combinedLit) && !explicitLow.test(combinedLit)) {
-          return { status: "red", group: "FODMAP (Online Literature)", item: wikiTitle || token, onlineSource: epmcSnippet ? "Europe PMC Study" : "Wikipedia", sourceUrl: epmcUrl || wikiUrl };
-        }
-        if (explicitLow.test(combinedLit) && !explicitHigh.test(combinedLit)) {
-          return { status: "safe", onlineSource: epmcSnippet ? "Europe PMC Study" : "Wikipedia" };
-        }
-      }
-
-      const encycloBlob = `${wikiText} ${wikiCategories} ${wikidataDesc}`.toLowerCase();
-      if (encycloBlob.trim()) {
-        if (/\b(sugar alcohol|polyol|fructan|fructooligosaccharide|inulin|oligosaccharide|galactooligosaccharide)\b/i.test(encycloBlob)) {
-          return { status: "red", group: "Polyols / Oligosaccharides", item: wikiTitle || token, onlineSource: "Wikipedia Chemistry Check", sourceUrl: wikiUrl };
-        }
-
-        const isNonCarbOrSafeAdditiveClass = /\b(inorganic compound|mineral|salt of|sodium salt|potassium salt|calcium salt|magnesium salt|iron salt|phosphate|sulphate|sulfate|sulphite|sulfite|carbonate|bicarbonate|chloride|nitrate|nitrite|sorbate|benzoate|citrate|acetate|tartrate|vitamin|amino acid|fatty acid|essential oil|vegetable oil|triglyceride|wax|waxes|plant wax|glazing agent|aliphatic esters|e901|e902|e903|e904|mineral supplement|leavening agent|acidity regulator|food coloring|food colouring|food pigment|carotenoid|anthocyanin|chlorophyll|synthetic sweetener|non-nutritive sweetener|artificial sweetener|modified starch)\b/i.test(encycloBlob);
-        const hasCarbOrTriggerRisk = /\b(sugar|fructose|lactose|galactose|polyol|sugar alcohol|fructan|oligosaccharide|polysaccharide|dietary fiber|dietary fibre|prebiotic|milk|dairy|whey|casein|legume|pulse|bean|lentil|chickpea|pea protein|wheat|barley|rye|allium|onion|garlic|apple|pear|fermentable|carbohydrate)\b/i.test(encycloBlob);
-
-        if (isNonCarbOrSafeAdditiveClass && !hasCarbOrTriggerRisk) {
-          return { status: "safe", onlineSource: "Wikipedia" };
-        }
-      }
-
+      // These services identify terminology and background, not tested FODMAP
+      // concentrations or serving thresholds. Never infer green/red from prose.
       return {
         status: "unknown",
-        reason: shortSummary ? `Not certified low FODMAP. Online summary: "${shortSummary}"` : "Not certified or confirmed low FODMAP in free databases.",
-        sourceUrl: wikiUrl
+        token,
+        reason: context
+          ? `Online background information found, but it does not establish FODMAP content or a tested serving. ${context}`
+          : "No validated FODMAP test or serving information was found.",
+        onlineSource: sources.join("; ") || "General online lookup",
+        sourceUrl: wikiUrl || epmcUrl || null
       };
     }
 
@@ -1250,15 +1168,17 @@
       if (redHits.length > 0) {
         level = "red";
         verdict = "NOT LOW FODMAP";
-      } else if (unknownHits.length > 0 && !isCertifiedLowFodmap) {
+      } else if (unknownHits.length > 0) {
         level = "amber";
-        verdict = "NOT CERTIFIED — REVIEW INGREDIENTS BELOW";
+        verdict = "UNVERIFIED — REVIEW INGREDIENTS BELOW";
       } else if (isCertifiedLowFodmap) {
+        // The label is displayed as metadata, but third-party product tags alone
+        // are not treated as proof. Green here is based on the ingredient rules.
         level = "green";
-        verdict = "LOW FODMAP (CERTIFIED)";
+        verdict = limitingPortion ? "LOW FODMAP (PORTION LIMIT APPLIES)" : "LOW FODMAP (INGREDIENT RULES)";
       } else {
         level = "green";
-        verdict = limitingPortion ? "LOW FODMAP (PORTION LIMIT APPLIES)" : "LOW FODMAP";
+        verdict = limitingPortion ? "LOW FODMAP (PORTION LIMIT APPLIES)" : "LOW FODMAP (INGREDIENT RULES)";
       }
 
       return { level, verdict, redHits, portionHits, limitingPortion, unknownHits, classified, isCertifiedLowFodmap, isLactoseFreeLabel };
@@ -1311,16 +1231,25 @@
     }
 
     async function lookupBarcode(barcode) {
-      const cleanCode = String(barcode).replace(/\D/g, "");
-      if (!cleanCode) return;
+      const inputCode = String(barcode || "").trim();
+      if (!/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(inputCode)) {
+        scanStatusEl.textContent = "Enter a valid 8, 12, 13 or 14 digit barcode (spaces and hyphens are not accepted).";
+        renderNotFound("Invalid barcode");
+        return;
+      }
+      const cleanCode = inputCode;
+      if (!isValidBarcodeCheckDigit(cleanCode)) {
+        scanStatusEl.textContent = "Barcode check digit is invalid. Check the digits and try again.";
+        renderNotFound(cleanCode);
+        return;
+      }
 
       scanStatusEl.textContent = `Looking up barcode ${cleanCode} on Open Food Facts...`;
       scanResultEl.classList.add("hidden");
 
       try {
         const fields = "code,product_name,brands,stores_tags,ingredients_text,ingredients,labels_tags,quantity,serving_size,serving_quantity,nutriments,categories_tags";
-        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${cleanCode}.json?fields=${fields}`);
-        const data = await res.json();
+        const data = await fetchJsonWithTimeout(`https://world.openfoodfacts.org/api/v2/product/${cleanCode}.json?fields=${fields}`, 9000);
 
         if (data.status !== 1 || !data.product) {
           scanStatusEl.textContent = `Barcode ${cleanCode} not found in Open Food Facts. Try "Scan Ingredients (OCR)"!`;
@@ -1377,9 +1306,10 @@
 
     function renderNotFound(code) {
       scanResultEl.className = "card card-amber";
+      const invalid = code === "Invalid barcode";
       scanResultEl.innerHTML = `
-        <div class="verdict-banner verdict-amber">🟠 NOT IN DATABASE (${escapeHtml(code)})</div>
-        <p class="muted">Many UK supermarket own-brands (or internal store codes starting with 2) aren't logged yet.</p>
+        <div class="verdict-banner verdict-amber">🟠 ${invalid ? "INVALID BARCODE" : `NOT IN DATABASE (${escapeHtml(code)})`}</div>
+        <p class="muted">${invalid ? "Check the barcode digits and try again." : "Many UK supermarket own-brands (or internal store codes starting with 2) aren't logged yet."}</p>
         <p class="small" style="margin-top:8px;">👉 Tap <strong>Scan Ingredients (OCR)</strong> above to read the packet text directly.</p>
       `;
     }
@@ -1501,7 +1431,7 @@
 
         ${
           analysis.level === "green" && !analysis.limitingPortion
-            ? `<p class="small" style="color:var(--green); font-weight:600; margin-top:10px;">All ingredients are generally considered low FODMAP with no portion restrictions flagged. Always verify physical packaging.</p>`
+            ? `<p class="small" style="color:var(--green); font-weight:600; margin-top:10px;">No recognised trigger was found by the app's local ingredient rules. This is not a laboratory-tested product result; check the physical packaging and your own tolerance.</p>`
             : ""
         }
 
@@ -1643,7 +1573,7 @@
                 const fmt = result.codeResult.format;
                 const errs = (result.codeResult.decodedCodes || []).filter((x) => x.error !== undefined).map((x) => x.error);
                 const avgErr = errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : 0;
-                if (avgErr < 0.25 && (fmt === "upc_e" || isValidBarcodeCheckDigit(code))) {
+                if (avgErr < 0.25 && normalizeValidatedBarcode(code)) {
                   resolve(code);
                   return;
                 }
@@ -1665,7 +1595,8 @@
         });
         if (results && results.length > 0 && results[0].text) {
           const code = results[0].text.trim();
-          if (/^\d{8,14}$/.test(code)) return code;
+          const valid = normalizeValidatedBarcode(code);
+          if (valid) return valid;
         }
       } catch {
         // Ignore
@@ -1681,7 +1612,10 @@
       if (nativeDetector) {
         try {
           const hits = await nativeDetector.detect(videoEl);
-          if (hits && hits.length > 0 && hits[0].rawValue) return hits[0].rawValue;
+          if (hits && hits.length > 0 && hits[0].rawValue) {
+            const valid = normalizeValidatedBarcode(hits[0].rawValue);
+            if (valid) return valid;
+          }
         } catch {
           // Fall through
         }
@@ -1753,19 +1687,25 @@
         if (nativeDetector) {
           const bmp = await createImageBitmap(file);
           const hits = await nativeDetector.detect(bmp);
-          if (hits?.length && hits[0].rawValue) { handleDetectedCode(hits[0].rawValue); return; }
+          if (hits?.length && hits[0].rawValue) {
+            const valid = normalizeValidatedBarcode(hits[0].rawValue);
+            if (valid) { handleDetectedCode(valid); return; }
+          }
         }
         if (window.Quagga) {
           const url = URL.createObjectURL(file);
           const qCode = await decodeWithQuagga(url);
           URL.revokeObjectURL(url);
-          if (qCode) { handleDetectedCode(qCode); return; }
+          if (qCode && normalizeValidatedBarcode(qCode)) { handleDetectedCode(qCode); return; }
         }
         if (window.ZXingWASM && zxingReady) {
           const results = await ZXingWASM.readBarcodes(file, {
             tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 1
           });
-          if (results?.length && results[0].text) { handleDetectedCode(results[0].text); return; }
+          if (results?.length && results[0].text) {
+            const valid = normalizeValidatedBarcode(results[0].text);
+            if (valid) { handleDetectedCode(valid); return; }
+          }
         }
         scanStatusEl.textContent = "Could not detect a barcode in that photo—ensure all bars are sharp and uncropped, or type the digits.";
       } catch (err) {
@@ -1884,7 +1824,7 @@
       ];
 
       try {
-        const responses = await Promise.all(urls.map((u) => fetch(u).then((r) => r.json())));
+        const responses = await Promise.all(urls.map((u) => fetchJsonWithTimeout(u, 10000)));
         const mergedMap = new Map();
         for (const r of responses) {
           for (const p of r.products || []) {
@@ -2029,4 +1969,3 @@
   </script>
 </body>
 </html>
-```
