@@ -1,0 +1,1983 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1b6b46" />
+  <title>UK Low FODMAP Scanner</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --card: #ffffff;
+      --text: #18241e;
+      --muted: #55665d;
+      --primary: #1b6b46;
+      --primary-light: #e6f4ec;
+      --green: #116d43;
+      --green-bg: #dff6ea;
+      --green-border: #8ad3af;
+      --amber: #945200;
+      --amber-bg: #fff3d6;
+      --amber-border: #f0c265;
+      --red: #b42318;
+      --red-bg: #fdeceb;
+      --red-border: #f1a7a1;
+      --border: #dce4df;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      line-height: 1.45;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    header h1 { font-size: 1.1rem; font-weight: 700; }
+    header p { font-size: 0.78rem; opacity: 0.9; margin-top: 2px; }
+    main { max-width: 680px; margin: 0 auto; padding: 14px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .card-green { border: 2px solid var(--green-border); background: #f8fdf9; }
+    .card-amber { border: 2px solid var(--amber-border); background: #fffdf7; }
+    .card-red { border: 2px solid var(--red-border); background: #fffafa; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary { background: #e6ece8; color: var(--text); }
+    .btn-outline { background: #fff; border: 1.5px solid var(--primary); color: var(--primary); }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .btn-row > * { flex: 1; min-width: 130px; }
+    .scanner-box {
+      position: relative;
+      background: #0f1713;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 16 / 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #cbd5cf;
+      margin-bottom: 10px;
+    }
+    .scanner-box video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .scanner-box video.active { opacity: 1; }
+    .camera-placeholder { position: relative; z-index: 2; padding: 16px; text-align: center; font-size: 0.9rem; }
+    .scanner-guide {
+      position: absolute; z-index: 3; width: 82%; height: 46%;
+      border: 2.5px dashed #5ce69d; border-radius: 10px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25); pointer-events: none; display: none;
+    }
+    .scanner-live-pill {
+      position: absolute; z-index: 4; top: 8px; left: 8px;
+      background: rgba(15, 23, 19, 0.82); color: #9bf5c2;
+      font-size: 0.74rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; display: none;
+    }
+    .input-row { display: flex; gap: 8px; margin-top: 10px; }
+    input[type="text"], select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 0.95rem; background: #fff;
+    }
+    .input-row .btn { width: auto; white-space: nowrap; }
+    .file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .verdict-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: 10px; font-weight: 800; font-size: 1rem; margin-bottom: 10px;
+    }
+    .verdict-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .verdict-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .verdict-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .portion-warning-box {
+      background: #eaf8f0;
+      border: 2px solid var(--green);
+      border-radius: 10px;
+      padding: 12px 13px;
+      margin: 10px 0;
+      color: #0b472a;
+    }
+    .portion-warning-title {
+      font-weight: 900;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      margin-bottom: 5px;
+    }
+    .portion-main-line { font-size: 1rem; font-weight: 800; line-height: 1.35; margin-bottom: 4px; }
+    .portion-sub-line { font-size: 0.85rem; font-weight: 700; }
+    .uncertified-box {
+      background: var(--amber-bg);
+      border: 1.5px solid var(--amber-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      color: #6b3b00;
+    }
+    .uncertified-box summary {
+      margin-top: 6px;
+      color: var(--amber);
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .ext-link { color: var(--primary); font-weight: 600; text-decoration: underline; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+    .badge-shop { background: var(--primary-light); color: var(--primary); margin-right: 4px; margin-bottom: 4px; }
+    .result-title { font-size: 1.1rem; font-weight: 700; margin: 4px 0; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .small { font-size: 0.82rem; }
+    .trigger-list { list-style: none; margin-top: 8px; }
+    .trigger-list li { padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; font-size: 0.86rem; }
+    .hit-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .hit-amber { background: #fff9ec; color: #5e3400; border: 1px solid var(--amber-border); }
+    .shop-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .shop-pill { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+    .shop-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .meal-item { border-top: 1px solid var(--border); padding: 10px 0; }
+    .meal-item:first-child { border-top: none; padding-top: 0; }
+    .meal-item h3 { font-size: 0.96rem; margin-bottom: 3px; }
+    .product-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-top: 1px solid var(--border); padding: 10px 0; }
+    .product-row:first-child { border-top: none; }
+    nav.bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 30; }
+    nav.bottom-nav button { flex: 1; border: none; background: none; padding: 11px 6px; font-size: 0.8rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+    nav.bottom-nav button.active { color: var(--primary); background: var(--primary-light); }
+    details summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; margin-top: 10px; }
+    .token-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .token-chip { font-size: 0.76rem; padding: 3px 8px; border-radius: 6px; font-weight: 600; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>UK Low FODMAP Scanner</h1>
+    <p>v8 (Single File) &bull; Auto barcode scan &bull; Smart portion limits &bull; Physical UK shops</p>
+  </header>
+
+  <main>
+    <section id="tab-scan" class="tab-panel active">
+      <div id="context-warning" class="card card-amber hidden"></div>
+
+      <div class="card">
+        <div class="scanner-box" id="scanner-box">
+          <span id="camera-placeholder" class="camera-placeholder">Tap <strong>Start Auto-Scanner</strong> below to turn on the camera.</span>
+          <video id="camera-video" playsinline muted autoplay></video>
+          <div class="scanner-guide" id="scanner-guide"></div>
+          <div class="scanner-live-pill" id="scanner-live-pill">🟢 Auto-detecting...</div>
+        </div>
+        <canvas id="scan-canvas" class="hidden"></canvas>
+
+        <div id="camera-select-row" class="hidden" style="margin-bottom:8px;">
+          <select id="camera-select" aria-label="Select camera"></select>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-start-cam" class="btn">📷 Start Auto-Scanner</button>
+          <button id="btn-manual-scan" class="btn btn-outline hidden">⚡ Scan Frame Now</button>
+          <button id="btn-stop-cam" class="btn btn-secondary hidden">⏹ Stop</button>
+        </div>
+
+        <div class="input-row">
+          <input type="text" id="manual-barcode" inputmode="numeric" placeholder="Or type barcode (e.g. 0612322001131)" />
+          <button id="btn-lookup" class="btn">Check</button>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-barcode-photo" class="btn btn-outline" type="button">📸 Scan Barcode Photo</button>
+          <button id="btn-ocr-photo" class="btn btn-outline" type="button">🔍 Scan Ingredients (OCR)</button>
+          <input type="file" id="barcode-photo-input" accept="image/*" capture="environment" class="file-hidden" />
+          <input type="file" id="ocr-file-input" accept="image/*" capture="environment" class="file-hidden" />
+        </div>
+
+        <p id="scan-status" class="muted small" style="margin-top:8px;">Initializing scanner engines...</p>
+      </div>
+
+      <div id="scan-result" class="card hidden"></div>
+    </section>
+
+    <section id="tab-shops" class="tab-panel">
+      <div class="card">
+        <h2 style="font-size:1rem;">Choose Your Physical UK Shop</h2>
+        <p class="muted small">Strictly physical brick-and-mortar UK chains (excludes online-only sellers).</p>
+        <div id="shop-pills" class="shop-pills"></div>
+      </div>
+
+      <div class="card">
+        <h2 id="meals-heading" style="font-size:1rem; margin-bottom:8px;">Quick Low-FODMAP Meal Ideas</h2>
+        <div id="meals-list"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div>
+            <h2 style="font-size:1rem;">Live Safe Shelf Finder</h2>
+            <p class="muted small">Queries Open Food Facts UK &amp; filters to Low FODMAP items (tap any item for full check).</p>
+          </div>
+          <button id="btn-fetch-shop" class="btn" style="width:auto; padding:8px 14px;">Find Safe Products</button>
+        </div>
+        <p id="shop-fetch-status" class="muted small" style="margin-top:8px;"></p>
+        <div id="shop-products-list" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="font-size:1rem;">Recent Scans</h2>
+          <button id="btn-clear-history" class="btn btn-secondary" style="width:auto; padding:6px 12px; font-size:0.8rem;">Clear</button>
+        </div>
+        <div id="history-list" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <h2 style="font-size:1rem;">Online Verification &amp; Colour Guide</h2>
+          <button id="btn-clear-cache" class="btn btn-secondary" style="width:auto; padding:5px 10px; font-size:0.76rem;">Refresh Cache</button>
+        </div>
+        <p id="cache-stats" class="muted small" style="margin-bottom:8px;"></p>
+        <ul class="muted small" style="padding-left:18px; display:grid; gap:7px;">
+          <li><strong style="color:var(--green);">🟢 GREEN (Low FODMAP):</strong> Ingredients are generally considered low FODMAP (no certification stamp required). If portion caps apply, only the <strong>single strictest product limit</strong> is shown in bold—<strong>do not exceed it, as larger amounts can trigger symptoms.</strong></li>
+          <li><strong style="color:var(--amber);">🟠 AMBER (Uncertified / Review):</strong> Some ingredients could not be confirmed low FODMAP online (or vary by processing/flavouring). Expand the review drawer to check them and decide for yourself.</li>
+          <li><strong style="color:var(--red);">🔴 RED (Not Low FODMAP):</strong> Contains a high-FODMAP trigger (no safe portion recommended).</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="active" data-tab="tab-scan">📷 Scanner</button>
+    <button data-tab="tab-shops">🛒 UK Shops &amp; Meals</button>
+    <button data-tab="tab-history">🕘 History &amp; Guide</button>
+  </nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2/dist/quagga.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script>
+    const APP_VERSION = 8;
+    const HISTORY_KEY = "uk_fodmap_scan_history_v8";
+    const ONLINE_CACHE_KEY = "uk_fodmap_online_ingredient_cache_v3";
+    const OPEN_DB_CACHE_KEY = "uk_fodmap_open_dbs_v1";
+    const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+    const UK_SHOPS = [
+      { id: "tesco", name: "Tesco", offStores: "tesco|tesco-express|tesco-extra", offBrands: "tesco|tesco-finest|free-from-tesco", brandRegex: /\b(tesco|stockwell|ms molly|hearty food|wicked kitchen|plant chef)\b/i },
+      { id: "sainsburys", name: "Sainsbury's", offStores: "sainsbury-s|sainsburys", offBrands: "sainsbury-s|by-sainsbury-s|taste-the-difference", brandRegex: /\b(sainsbury|by sainsbury|taste the difference|stamford street|so organic)\b/i },
+      { id: "asda", name: "Asda", offStores: "asda", offBrands: "asda|asda-extra-special|just-essentials-by-asda", brandRegex: /\b(asda|extra special|just essentials)\b/i },
+      { id: "morrisons", name: "Morrisons", offStores: "morrisons", offBrands: "morrisons|morrisons-the-best", brandRegex: /\b(morrisons|the best|savers)\b/i },
+      { id: "aldi", name: "Aldi", offStores: "aldi", offBrands: "aldi|specially-selected|bramwells|brooklea|harvest-morn", brandRegex: /\b(aldi|specially selected|bramwells|brooklea|harvest morn|nature's pick|four seasons|cucina|worldwide foods)\b/i },
+      { id: "lidl", name: "Lidl", offStores: "lidl", offBrands: "lidl|deluxe|milbona|crownfield|chef-select", brandRegex: /\b(lidl|deluxe|milbona|crownfield|chef select|kania|solevita|meadow fresh)\b/i },
+      { id: "waitrose", name: "Waitrose", offStores: "waitrose", offBrands: "waitrose|essential-waitrose|waitrose-no-1", brandRegex: /\b(waitrose|essential waitrose|duchy organic|waitrose no\.?\s*1)\b/i },
+      { id: "ms", name: "M&S", offStores: "marks-and-spencer|marks-spencer|m-s", offBrands: "marks-spencer|marks-and-spencer", brandRegex: /\b(marks\s*&?\s*spencer|m&s|plant kitchen|count on us)\b/i },
+      { id: "coop", name: "Co-op", offStores: "co-op|the-co-operative", offBrands: "co-op", brandRegex: /\b(co-?op|irresistible)\b/i }
+    ];
+
+    const ONLINE_ONLY_REGEX = /\b(ocado|amazon|milk\s*&\s*more|musclefood|abel\s*&\s*cole)\b/i;
+
+    const SAFE_COMPOUND_RULES = [
+      { regex: /\bgarlic[- ]infused\b|\bgarlic oil\b|\bonion[- ]infused\b/i, type: "safe" },
+      { regex: /\b(spring onion green|green onion tops?|chives?)\b/i, type: "safe" },
+      { regex: /\blactose[- ]free\s+(milk|semi[- ]skimmed milk|skimmed milk|whole milk|cream|yoghurt|yogurt|cheese|butter)\b/i, type: "safe" },
+      { regex: /\b(cocoa butter|shea butter|lactic acid|lactase)\b/i, type: "safe" },
+      { regex: /\b(almond milk|rice milk|macadamia milk|hemp milk|quinoa milk)\b/i, type: "portion", label: "Plant Milk", maxGrams: 250, maxPortion: "Max 250ml (1 cup) per meal" },
+      { regex: /\bcoconut milk\b/i, type: "portion", label: "Coconut Milk", maxGrams: 125, maxPortion: "Max 125ml (1/2 cup) per meal" },
+      { regex: /\boat milk\b/i, type: "portion", label: "Oat Milk", maxGrams: 125, maxPortion: "Max 125ml (1/2 cup) per meal" },
+      { regex: /\bpeanut butter\b/i, type: "portion", label: "Peanut Butter", maxGrams: 32, maxPortion: "Max 32g (2 tbsp) per meal" },
+      { regex: /\balmond butter\b/i, type: "portion", label: "Almond Butter", maxGrams: 20, maxPortion: "Max 20g (1 tbsp) per meal" },
+      { regex: /\bmilk chocolate\b/i, type: "portion", label: "Milk Chocolate", maxGrams: 20, maxPortion: "Max 20g (approx. 4 squares) per meal" }
+    ];
+
+    const HIGH_FODMAP_TRIGGERS = [
+      { regex: /\b(garlic|garlic powder|garlic puree|garlic paste|dried garlic|roasted garlic)\b/i, group: "Fructans", item: "Garlic" },
+      { regex: /\b(onion|onions|onion powder|dried onion|fried onion|red onion|white onion|shallots?|leeks?)\b/i, group: "Fructans", item: "Onion / Shallot / Leek" },
+      { regex: /\b(inulin|chicory|chicory root|chicory extract|oligofructose|fructo[- ]?oligosaccharides|fos)\b/i, group: "Fructans", item: "Inulin / Chicory Fibre" },
+      { regex: /\b(wheat|wheat flour|wholemeal wheat|durum wheat|wheatgerm|wheat bran|spelt|rye|barley|bulgur|couscous|semolina|kamut|triticale)\b/i, group: "Fructans", item: "Wheat / Rye / Barley" },
+      { regex: /\b(artichoke|jerusalem artichoke|asparagus|beetroot|savoy cabbage|brussels sprouts)\b/i, group: "Fructans", item: "High-Fructan Veg" },
+      { regex: /\b(cashews?|pistachios?)\b/i, group: "Fructans / GOS", item: "Cashew / Pistachio" },
+      { regex: /\b(dates?|dried figs?|raisins?|sultanas?|watermelon|grapefruit|nectarines?|white peach|persimmon)\b/i, group: "Fructans / Polyols", item: "High-FODMAP Fruit / Dried Fruit" },
+      { regex: /\b((?:black|red|white|dried )?currants?|blackcurrants?|black currants?)\b/i, group: "Polyols / GOS", item: "Blackcurrant / Currants" },
+      { regex: /\b(chickpeas?|garbanzo|gram flour|besan|lentils?|kidney beans?|black beans?|butter beans?|cannellini|baked beans?|haricot|borlotti|pinto beans?|split peas?|broad beans?|soya flour|soy flour|edamame|textured vegetable protein|tvp)\b/i, group: "GOS", item: "Pulses / Legumes / Soy Flour" },
+      { regex: /\b(cows? milk|whole milk|semi[- ]skimmed milk|skimmed milk|milk powder|skimmed milk powder|whole milk powder|buttermilk|evaporated milk|condensed milk|whey|whey powder|milk solids|lactose|custard|ice cream|single cream|double cream|whipping cream|sour cream|soured cream|clotted cream|cream cheese|ricotta|mascarpone|yoghurt|yogurt|greek yoghurt|fromage frais|milk)\b/i, group: "Lactose", item: "Dairy / Lactose" },
+      { regex: /\b(honey|agave|high[- ]fructose corn syrup|hfcs|fructose[- ]glucose syrup|glucose[- ]fructose syrup|crystalline fructose|fructose)\b/i, group: "Excess Fructose", item: "Honey / High-Fructose Sweetener" },
+      { regex: /\b(apples?|apple juice|apple concentrate|pears?|pear juice|pear concentrate|mango|figs?|cherries|boysenberries)\b/i, group: "Excess Fructose", item: "Apple / Pear / Mango" },
+      { regex: /\b(sorbitol|mannitol|xylitol|maltitol|isomalt|lactitol|e420|e421|e953|e965|e966|e967)\b/i, group: "Polyols", item: "Polyol Sweetener" },
+      { regex: /\b(mushrooms?|cauliflower|snow peas|sugar snap peas|apricots?|plums?|prunes?|peaches|blackberries|lychees?)\b/i, group: "Polyols", item: "High-Polyol Veg / Fruit" }
+    ];
+
+    const PORTION_CAPPED_RULES = [
+      { regex: /\b(oats?|oatmeal|rolled oats|porridge oats|jumbo oats|pinhead oats|oat flour|oat flakes?|oat bran)\b/i, label: "Oats", maxGrams: 52, maxPortion: "Max 52g dry oats per meal" },
+      { regex: /\b(golden syrup|lyle'?s golden syrup|partially inverted refiners? syrup|partially inverted sugar syrup)\b/i, label: "Golden Syrup", maxGrams: 7, isSugar: true, maxPortion: "Max 7g (1 tsp) per meal" },
+      { regex: /\b(almonds?|ground almonds?)\b/i, label: "Almonds", maxGrams: 12, maxPortion: "Max 12g (approx. 10 almonds) per meal" },
+      { regex: /\bhazelnuts?\b/i, label: "Hazelnuts", maxGrams: 15, maxPortion: "Max 15g (approx. 10 hazelnuts) per meal" },
+      { regex: /\bwalnuts?\b/i, label: "Walnuts", maxGrams: 30, maxPortion: "Max 30g (approx. 10 walnut halves) per meal" },
+      { regex: /\bpecans?\b/i, label: "Pecans", maxGrams: 20, maxPortion: "Max 20g (approx. 10 pecan halves) per meal" },
+      { regex: /\b(cocoa powder|cacao powder|cocoa|fat[- ]reduced cocoa)\b/i, label: "Cocoa / Cacao", maxGrams: 8, maxPortion: "Max 8g (2 heaped tsp) per meal" },
+      { regex: /\bdark chocolate\b/i, label: "Dark Chocolate", maxGrams: 30, maxPortion: "Max 30g per meal" },
+      { regex: /\bbroccoli\b/i, label: "Broccoli", maxGrams: 75, maxPortion: "Max 75g (heads only) per meal" },
+      { regex: /\b(sweetcorn|sweet corn)\b/i, label: "Sweetcorn", maxGrams: 38, maxPortion: "Max 38g (1/2 small cob) per meal" },
+      { regex: /\bcelery\b/i, label: "Celery", maxGrams: 10, maxPortion: "Max 10g (1/4 stalk) per meal" },
+      { regex: /\b(courgette|zucchini)\b/i, label: "Courgette", maxGrams: 65, maxPortion: "Max 65g (1/3 medium) per meal" },
+      { regex: /\bsweet potato(es)?\b/i, label: "Sweet Potato", maxGrams: 75, maxPortion: "Max 75g (1/2 cup) per meal" },
+      { regex: /\bbutternut squash\b/i, label: "Butternut Squash", maxGrams: 45, maxPortion: "Max 45g (1/3 cup) per meal" },
+      { regex: /\bgreen peas\b|\bpeas\b/i, label: "Green Peas", maxGrams: 15, maxPortion: "Max 15g (1 tbsp) per meal" },
+      { regex: /\bavocados?\b/i, label: "Avocado", maxGrams: 60, maxPortion: "Max 60g (1/3 small) per meal" },
+      { regex: /\b(red pepper|bell pepper|sweet pepper|capsicum)\b/i, label: "Bell Pepper", maxGrams: 43, maxPortion: "Max 43g (red) per meal" },
+      { regex: /\bstrawberries\b/i, label: "Strawberries", maxGrams: 65, maxPortion: "Max 65g (5 medium) per meal" },
+      { regex: /\braspberries\b/i, label: "Raspberries", maxGrams: 60, maxPortion: "Max 60g (30 berries) per meal" },
+      { regex: /\bblueberries\b/i, label: "Blueberries", maxGrams: 40, maxPortion: "Max 40g per meal" },
+      { regex: /\b(bananas?|banana)\b/i, label: "Banana", maxGrams: 100, maxPortion: "Max 1 medium firm/unripe banana (100g)" },
+      { regex: /\bcoconut cream\b|\bcreamed coconut\b/i, label: "Coconut Cream", maxGrams: 45, maxPortion: "Max 45g (2 tbsp) per meal" },
+      { regex: /\b(soya beans?|soybeans?|soya milk|soy milk)\b/i, label: "Soya (whole bean)", maxGrams: 60, maxPortion: "Limit whole soy servings; firm drained tofu max 170g" },
+      { regex: /\bbutter\b|\bunsalted butter\b|\bsalted butter\b/i, label: "Butter", maxGrams: 19, maxPortion: "Max 19g (1 tbsp) per meal" },
+      { regex: /\btomato (puree|paste)\b/i, label: "Tomato Puree/Paste", maxGrams: 28, maxPortion: "Max 28g (2 tbsp) per meal" },
+      { regex: /\b(barley malt extract|malt extract)\b/i, label: "Barley Malt Extract", maxGrams: 1.5, maxPortion: "Small cereal seasoning quantities only (limit to 1 standard bowl)" }
+    ];
+
+    const SAFE_INGREDIENTS_REGEX = new RegExp(
+      "\\b(" +
+        [
+          "rice", "white rice", "brown rice", "basmati rice", "jasmine rice", "arborio rice", "wild rice",
+          "rice flour", "brown rice flour", "rice starch", "puffed rice", "rice flakes",
+          "potato", "potatoes", "dehydrated potatoes", "potato starch", "potato flour", "tapioca", "tapioca starch", "tapioca flour",
+          "cassava", "cassava flour", "cornflour", "corn flour", "corn starch", "cornstarch", "maize starch", "maize flour",
+          "modified starch", "modified maize starch", "modified corn starch", "modified tapioca starch", "modified potato starch",
+          "polenta", "cornmeal", "maize", "popcorn", "quinoa", "millet", "buckwheat", "sorghum", "teff",
+          "gluten free flour", "gluten-free flour",
+          "sugar", "cane sugar", "brown sugar", "caster sugar", "icing sugar", "demerara sugar", "muscovado",
+          "dextrose", "glucose", "glucose syrup", "dried glucose syrup", "maltodextrin", "sucrose", "invert sugar", "invert sugar syrup",
+          "maple syrup", "rice malt syrup", "caramelised sugar", "caramelized sugar", "burnt sugar",
+          "stevia", "steviol glycosides", "sucralose", "aspartame", "acesulfame k", "acesulfame potassium", "saccharin",
+          "olive oil", "extra virgin olive oil", "rapeseed oil", "sunflower oil", "vegetable oil", "vegetable oils", "palm oil",
+          "palm fruit oil", "sustainable palm fruit oil", "palm kernel oil", "coconut", "coconut oil", "shea oil", "shea fat",
+          "sesame oil", "corn oil", "groundnut oil", "peanut oil", "avocado oil", "flaxseed oil", "linseed oil", "soya oil", "soybean oil",
+          "ghee", "lard", "suet",
+          "chicken", "chicken breast", "turkey", "beef", "pork", "bacon", "ham", "lamb", "duck",
+          "salmon", "cod", "haddock", "tuna", "mackerel", "sardines", "prawns", "shrimp", "crab", "fish",
+          "egg", "eggs", "egg white", "egg yolk", "pasteurised egg", "dried egg",
+          "cheddar", "mature cheddar", "parmesan", "parmigiano", "mozzarella", "brie", "camembert", "feta",
+          "edam", "gouda", "swiss cheese", "emmental", "gruyere", "pecorino", "halloumi", "blue cheese", "stilton",
+          "tofu", "firm tofu", "tempeh", "soy protein", "soya protein", "soy protein isolate",
+          "water", "spring water", "carbonated water", "salt", "sea salt", "rock salt", "table salt",
+          "black pepper", "white pepper", "cayenne pepper", "chilli", "chili", "paprika", "smoked paprika",
+          "cumin", "coriander", "turmeric", "ginger", "cinnamon", "nutmeg", "cloves", "cardamom",
+          "star anise", "fennel seeds", "mustard", "mustard seed", "mustard flour", "oregano", "thyme",
+          "rosemary", "basil", "parsley", "bay leaf", "bay leaves", "mint", "sage", "dill", "tarragon",
+          "marjoram", "vanilla", "vanilla extract", "asafoetida",
+          "tomato", "tomatoes", "chopped tomatoes", "tomato passata", "passata",
+          "carrot", "carrots", "spinach", "lettuce", "rocket", "kale", "cucumber", "green beans", "runner beans",
+          "pak choi", "bok choy", "bean sprouts", "parsnip", "swede", "turnip", "radish", "olives",
+          "hibiscus", "safflower", "spirulina", "sweet potato concentrate", "carrot concentrate", "radish concentrate",
+          "lemon", "lemon juice", "lime", "lime juice", "orange", "orange juice", "mandarin", "clementine",
+          "kiwi", "pineapple", "grapes", "rhubarb", "passionfruit", "cantaloupe", "honeydew",
+          "vinegar", "spirit vinegar", "white wine vinegar", "red wine vinegar", "rice vinegar", "balsamic vinegar", "cider vinegar",
+          "soy sauce", "tamari", "fish sauce", "miso", "sesame seeds", "peanuts", "chia seeds", "sunflower seeds",
+          "pumpkin seeds", "linseeds", "flaxseeds", "poppy seeds", "pine nuts", "macadamia", "brazil nuts", "chestnuts",
+          "tea", "black tea", "green tea", "coffee", "coffee beans", "cocoa mass", "cocoa solids", "cocoa liquor",
+          "yeast", "dried yeast", "nutritional yeast", "starter culture", "rennet", "gelatine", "gelatin",
+          "citric acid", "ascorbic acid", "malic acid", "acetic acid", "tartaric acid", "phosphoric acid", "fumaric acid",
+          "sodium bicarbonate", "bicarbonate of soda", "sodium carbonates", "sodium carbonate",
+          "ammonium bicarbonate", "ammonium carbonates", "baking powder", "cream of tartar", "raising agents",
+          "potassium sorbate", "sodium benzoate", "calcium propionate", "potassium chloride", "calcium chloride",
+          "calcium carbonate", "calcium phosphate", "calcium phosphates", "calcium sulphate", "dipotassium phosphate",
+          "sodium phosphates", "diphosphates", "sodium citrates", "potassium citrates",
+          "iron", "niacin", "thiamin", "thiamine", "riboflavin", "folic acid", "vitamin a", "vitamin b6",
+          "vitamin b12", "vitamin c", "vitamin d", "vitamin d2", "vitamin d3", "vitamin e", "zinc",
+          "xanthan gum", "guar gum", "locust bean gum", "gum arabic", "gellan gum", "pectin", "agar", "carrageenan",
+          "cellulose", "methyl cellulose", "lecithin", "lecithins", "soya lecithin", "soy lecithin", "sunflower lecithin",
+          "rapeseed lecithin", "mono and diglycerides of fatty acids", "mono- and diglycerides of fatty acids",
+          "carnauba wax", "beeswax", "candelilla wax", "shellac",
+          "caramel", "plain caramel", "paprika extract", "beta carotene", "beta-carotene", "annatto", "curcumin",
+          "chlorophyll", "anthocyanins", "titanium dioxide", "silicon dioxide", "carbon dioxide", "nitrogen",
+          "e100", "e150a", "e160a", "e160c", "e170", "e200", "e202", "e211", "e260", "e270", "e282",
+          "e296", "e300", "e301", "e306", "e322", "e330", "e331", "e334", "e340", "e341", "e406",
+          "e407", "e410", "e412", "e414", "e415", "e418", "e440", "e450", "e460", "e466", "e471",
+          "e472e", "e481", "e500", "e501", "e503", "e504", "e551", "e901", "e902", "e903", "e904"
+        ].join("|") +
+      ")\\b",
+      "i"
+    );
+
+    const AMBIGUOUS_UK_TERMS = [
+      { regex: /\b(natural flavourings?|flavourings?|flavour|flavoring|aroma|smoke flavouring)\b/i, reason: "Not certified: UK labels don't list exact flavour compounds (in savoury foods check for onion/garlic; in sweets it's usually fruit/vanilla extracts)." },
+      { regex: /\b(spices?|mixed spices?|spice extracts?|herb extracts?|seasoning)\b/i, reason: "Not certified: generic 'spices' or 'seasoning' can include garlic/onion powder depending on the brand." },
+      { regex: /\b(vegetable stock|stock cube|bouillon|vegetable extract|yeast extract)\b/i, reason: "Not certified: vegetable stock/extracts often contain onion or garlic unless stated otherwise." },
+      { regex: /\b(hydrolysed pea protein|hydrolyzed pea protein|pea protein(?: concentrate| isolate)?)\b/i, reason: "Not certified: Monash notes pea protein FODMAP levels vary widely by batch processing (pure isolate is usually lower FODMAP than concentrate)." },
+      { regex: /\b(erythritol|e968)\b/i, reason: "Not certified: erythritol is a polyol with variable tolerance—test small amounts carefully." }
+    ];
+
+    const CURATED_UK_MEALS = {
+      tesco: [
+        { title: "Warm Berry & Lactofree Porridge", aisle: "Breakfast & Chilled", items: "Tesco Rolled Oats (max 52g dry) + Arla Lactofree Milk + Blueberries + Chia seeds", note: "Do not exceed 52g dry oats per meal." },
+        { title: "GF Pasta & Plain Basil Passata", aisle: "Free From & Pasta", items: "Tesco Free From Fusilli + Plain Tomato Passata (100% tomatoes) + Mature Cheddar + Fresh Basil", note: "Add garlic-infused olive oil for flavour without fructans." },
+        { title: "Quick Chicken & Rice Bowl", aisle: "Fresh Meat & Rice", items: "Plain Roast Chicken Breast + Tesco Basmati Microwave Rice (plain) + Green Beans + Carrots", note: "Avoid pre-marinated meats as they almost always contain garlic/onion." },
+        { title: "On-the-Go Safe Snack", aisle: "Free From / Dairy", items: "Babybel / Cheddar cubes + Unsalted Rice Cakes + Firm (unripe) Banana", note: "Unripe/firm bananas are low FODMAP; very ripe spotted bananas are high fructan." }
+      ],
+      sainsburys: [
+        { title: "Bay's Kitchen Quick Curry", aisle: "World Foods / Free From", items: "Bay's Kitchen Korma or Tikka Masala Sauce (Monash Certified) + Chicken or Firm Tofu + Basmati Rice + Spinach", note: "Bay's Kitchen jars are stocked in many larger Sainsbury's." },
+        { title: "Sourdough & Poached Eggs", aisle: "Bakery & Eggs", items: "Traditional Slow-Fermented Spelt/White Sourdough + 2 Eggs + Tomatoes + Rocket", note: "True long-fermented sourdough reduces fructans; limit to 2 slices." },
+        { title: "GF Spaghetti Bolognese", aisle: "Free From & Meat", items: "Sainsbury's Free From Spaghetti + Beef Mince + Plain Passata + Garlic-Infused Oil + Oregano + Grated Parmesan", note: "Parmesan & mature cheddar are naturally very low in lactose." },
+        { title: "Afternoon Snack Box", aisle: "Produce & Snacks", items: "Oranges/Clementines + Plain Salted Tortilla Chips + Cheddar", note: "Plain corn tortilla chips are naturally wheat free." }
+      ],
+      asda: [
+        { title: "Salmon, New Potatoes & Greens", aisle: "Fish & Veg", items: "Asda Salmon Fillets + Boiled Baby Potatoes + Broccoli (heads only, max 75g) + Butter + Lemon", note: "Keep broccoli to <=75g per meal." },
+        { title: "Lactose-Free Yogurt Bowl", aisle: "Chilled Dairy", items: "Arla Lactofree Yogurt + Strawberries (max 65g) + Pumpkin Seeds + Maple Syrup", note: "Pure maple syrup is low FODMAP (avoid honey/agave)." },
+        { title: "Quick Rice Noodle Stir-Fry", aisle: "World Foods", items: "Plain Rice Noodles + Prawns/Chicken + Pak Choi + Bean Sprouts + Tamari/Soy Sauce + Sesame Oil", note: "Use green tips of spring onion only for onion flavour." }
+      ],
+      morrisons: [
+        { title: "Bay's Kitchen Stir-In Dinner", aisle: "Free From", items: "Bay's Kitchen Certified Stir-In Sauce + Turkey Mince or Firm Tofu + White Rice + Red Pepper (max 43g)", note: "Keep red bell pepper <=43g per serving." },
+        { title: "Loaded Jacket Potato", aisle: "Produce & Chilled", items: "Baking Potato + Mature Cheddar + Tuna + Plain Mayo or Chives + Cucumber Salad", note: "Check mayo has no onion/garlic powder." },
+        { title: "Cereal & Milk Quick Breakfast", aisle: "Cereal & Dairy", items: "Plain Cornflakes or Rice Krispies (~35g serve) + Almond Milk / Lactofree Milk", note: "Stick to one standard bowl (~30g–40g)." }
+      ],
+      aldi: [
+        { title: "Budget Steak, Chips & Salad", aisle: "Meat & Produce", items: "Specially Selected Steak + Homemade Potato Wedges (olive oil, salt, rosemary) + Rocket & Cucumber", note: "Avoid pre-seasoned steaks—season with salt, pepper, herbs, and oil." },
+        { title: "Omelette & Hard Cheese", aisle: "Eggs & Dairy", items: "Aldi Free Range Eggs + Mature Cheddar + Spinach + Fresh Tomatoes + Chives", note: "Plain eggs and cheddar contain virtually zero FODMAPs." },
+        { title: "Aldi Peanut Butter Rice Cakes", aisle: "Snacks & Spreads", items: "Aldi Plain Salted Rice Cakes + 100% Peanut Butter (max 32g / 2 tbsp) + Kiwi Fruit", note: "Check peanut butter is 100% peanuts with no honey/polyols." }
+      ],
+      lidl: [
+        { title: "Plain Roast Chicken & Mash", aisle: "Meat & Veg", items: "Lidl Chicken Thighs + Mashed Potato (with butter + lactose-free/almond milk) + Carrots & Green Beans", note: "Carrots and potatoes are FODMAP-free staples." },
+        { title: "Tuna & Rice Salad", aisle: "Tinned & Grains", items: "Tinned Tuna in Brine/Olive Oil + Microwave Plain Basmati Rice + Cucumber + Olives + Lemon Juice", note: "Check microwave rice only lists rice, water, and oil." },
+        { title: "Brie & Oatcake Snack", aisle: "Chilled & Crackers", items: "Brie or Mature Cheddar + Plain Oatcakes (check wheat-free, keep modest portion)", note: "Aged cheeses like Brie/Cheddar are naturally low lactose." }
+      ],
+      waitrose: [
+        { title: "Waitrose Bay's Kitchen Curry", aisle: "Free From", items: "Bay's Kitchen Thai Green or Tikka Sauce + Waitrose Plain Chicken + Jasmine Rice + Pak Choi", note: "Waitrose stocks multiple Monash-certified sauces & Schär low-FODMAP breads." },
+        { title: "Schär Wholesome Sandwich", aisle: "Free From Bakery", items: "Schär Wholesome Seeded Loaf (Certified Low FODMAP) + Plain Roast Turkey + Cheddar + Spinach + Mustard", note: "Avoid sandwich fillers with onion relish or garlic mayo." },
+        { title: "Smoked Salmon & Scrambled Eggs", aisle: "Fish & Eggs", items: "Waitrose Smoked Salmon + Eggs + Chives + 1 slice Spelt Sourdough", note: "Cook scrambled eggs with butter or lactose-free milk." }
+      ],
+      ms: [
+        { title: "M&S Plain Meat + Microwave Veg", aisle: "Cook & Produce", items: "M&S Unseasoned Chicken/Steak/Cod + Plain Jasmine Rice + Green Beans + Olive Oil", note: "Scan M&S ready meals with OCR—many prepared sauces hide onion puree." },
+        { title: "Fruit & Nut Grab-and-Go", aisle: "Snacks", items: "Mandarin pot + Plain Salted Peanuts/Macadamias + Mature Cheddar snack pack", note: "Avoid trail mixes with cashews, pistachios, raisins, or dates." }
+      ],
+      coop: [
+        { title: "Co-op Quick Omelette or Jacket", aisle: "Fresh & Dairy", items: "Co-op Free Range Eggs + Mature Cheddar + Plain Potato + Salad Leaves + Olive Oil", note: "Best bet in small Co-op Express stores is whole ingredients + plain cheese." },
+        { title: "Corn Tortillas & Homemade Tacos", aisle: "World Foods", items: "100% Corn Taco Shells + Beef Mince + Cumin + Smoked Paprika + Cheddar + Lettuce + Diced Tomato", note: "Skip packet taco seasoning (contains garlic/onion powder); use plain spices instead." }
+      ]
+    };
+
+    let cameraStream = null;
+    let rafId = null;
+    let lastScanTimestamp = 0;
+    let isDecoding = false;
+    let framesScanned = 0;
+    let zxingReady = false;
+    let nativeDetector = null;
+    let ocrWorker = null;
+    let activeShopId = "tesco";
+    let selectedDeviceId = null;
+    let openFodmapIndex = new Map();
+    let onlineIngredientCache = loadJson(ONLINE_CACHE_KEY, {});
+
+    const scanStatusEl = document.getElementById("scan-status");
+    const scanResultEl = document.getElementById("scan-result");
+    const contextWarnEl = document.getElementById("context-warning");
+    const videoEl = document.getElementById("camera-video");
+    const canvasEl = document.getElementById("scan-canvas");
+    const guideEl = document.getElementById("scanner-guide");
+    const livePillEl = document.getElementById("scanner-live-pill");
+    const placeholderEl = document.getElementById("camera-placeholder");
+    const cameraSelectRow = document.getElementById("camera-select-row");
+    const cameraSelect = document.getElementById("camera-select");
+    const btnStartCam = document.getElementById("btn-start-cam");
+    const btnManualScan = document.getElementById("btn-manual-scan");
+    const btnStopCam = document.getElementById("btn-stop-cam");
+    const barcodePhotoInput = document.getElementById("barcode-photo-input");
+    const ocrFileInput = document.getElementById("ocr-file-input");
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveJson(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        // Ignore quota errors
+      }
+    }
+
+    async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function normalizeLookupKey(str) {
+      return String(str || "")
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, " ")
+        .replace(/[^a-z0-9\s-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function buildOpenFodmapIndex(items) {
+      const map = new Map();
+      for (const item of items) {
+        const key = normalizeLookupKey(item.name);
+        if (!key) continue;
+        map.set(key, item);
+        if (key.endsWith("ies")) map.set(key.slice(0, -3) + "y", item);
+        else if (key.endsWith("es") && key.length > 4) map.set(key.slice(0, -2), item);
+        else if (key.endsWith("s") && key.length > 3) map.set(key.slice(0, -1), item);
+      }
+      openFodmapIndex = map;
+      updateCacheStatsUI();
+    }
+
+    async function loadOpenFodmapDatabases(forceRefresh = false) {
+      const cached = loadJson(OPEN_DB_CACHE_KEY, null);
+      if (!forceRefresh && cached && Date.now() - cached.savedAt < CACHE_TTL_MS && Array.isArray(cached.items)) {
+        buildOpenFodmapIndex(cached.items);
+        return;
+      }
+
+      const items = [];
+      try {
+        const data1 = await fetchJsonWithTimeout("https://raw.githubusercontent.com/ts-sz/fodmap-data/refs/heads/main/fodmap.json", 6000);
+        if (Array.isArray(data1)) {
+          for (const f of data1) {
+            if (!f.name) continue;
+            items.push({
+              name: f.name,
+              level: f.level || "low",
+              serving: f.serving || f.portions?.low || null,
+              fodmapTypes: f.fodmap_types || [],
+              reasons: f.reasons || [],
+              source: "GitHub FODMAP DB"
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("ts-sz/fodmap-data error:", err);
+      }
+
+      try {
+        const data2 = await fetchJsonWithTimeout("https://raw.githubusercontent.com/oseparovic/fodmap_list/master/fodmap_repo.json", 6000);
+        const list2 = Array.isArray(data2) ? data2 : Array.isArray(data2?.foods) ? data2.foods : [];
+        for (const f of list2) {
+          if (!f.name) continue;
+          if (!items.find((x) => normalizeLookupKey(x.name) === normalizeLookupKey(f.name))) {
+            const types = [];
+            if (f.details?.oligos) types.push("Fructans/GOS");
+            if (f.details?.fructose) types.push("Excess Fructose");
+            if (f.details?.polyols) types.push("Polyols");
+            if (f.details?.lactose) types.push("Lactose");
+            items.push({
+              name: f.name,
+              level: f.fodmap || "low",
+              serving: null,
+              fodmapTypes: types,
+              reasons: [],
+              source: "Open FODMAP Repo"
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("fodmap_list error:", err);
+      }
+
+      if (items.length > 0) {
+        saveJson(OPEN_DB_CACHE_KEY, { savedAt: Date.now(), items });
+        buildOpenFodmapIndex(items);
+      }
+    }
+
+    function findInOpenFodmapIndex(token) {
+      const k = normalizeLookupKey(token);
+      if (!k) return null;
+      if (openFodmapIndex.has(k)) return openFodmapIndex.get(k);
+      if (k.endsWith("ies") && openFodmapIndex.has(k.slice(0, -3) + "y")) return openFodmapIndex.get(k.slice(0, -3) + "y");
+      if (k.endsWith("es") && openFodmapIndex.has(k.slice(0, -2))) return openFodmapIndex.get(k.slice(0, -2));
+      if (k.endsWith("s") && openFodmapIndex.has(k.slice(0, -1))) return openFodmapIndex.get(k.slice(0, -1));
+      return null;
+    }
+
+    function checkSecureContext() {
+      if (!window.isSecureContext) {
+        contextWarnEl.classList.remove("hidden");
+        contextWarnEl.innerHTML = `<div class="verdict-banner verdict-amber">⚠️ Camera Blocked on This URL</div><p class="small">Live camera blocked on <code>${escapeHtml(location.protocol)}</code>. Run <code>python3 -m http.server 8000</code> and open <code>http://localhost:8000</code> (or host on GitHub Pages HTTPS). Manual barcode entry and photo scan still work.</p>`;
+      }
+    }
+
+    function activeEnginesLabel() {
+      const list = [];
+      if (nativeDetector) list.push("Native");
+      if (window.Quagga) list.push("Quagga2");
+      if (window.ZXingWASM && zxingReady) list.push("ZXing");
+      return list.length ? list.join(" + ") : "None loaded (check internet)";
+    }
+
+    async function initApp() {
+      checkSecureContext();
+      loadOpenFodmapDatabases(false);
+
+      if ("BarcodeDetector" in window) {
+        try {
+          const supported = await BarcodeDetector.getSupportedFormats();
+          const needed = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"].filter((f) => supported.includes(f));
+          if (needed.includes("ean_13")) nativeDetector = new BarcodeDetector({ formats: needed });
+        } catch {
+          nativeDetector = null;
+        }
+      }
+
+      if (window.ZXingWASM) {
+        try {
+          await ZXingWASM.prepareZXingModule({
+            overrides: {
+              locateFile: (path, prefix) =>
+                path.endsWith(".wasm")
+                  ? `https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/reader/${path}`
+                  : prefix + path
+            },
+            fireImmediately: true
+          });
+          zxingReady = true;
+        } catch {
+          zxingReady = false;
+        }
+      }
+
+      scanStatusEl.textContent = `Ready (v${APP_VERSION}) • Engines: ${activeEnginesLabel()}.`;
+
+      if (window.isSecureContext) {
+        try {
+          if (navigator.permissions && navigator.permissions.query) {
+            const perm = await navigator.permissions.query({ name: "camera" });
+            if (perm.state === "granted") startCamera();
+          }
+        } catch {
+          // Safari doesn't support permissions.query({ name: 'camera' })
+        }
+      }
+    }
+
+    document.querySelectorAll("nav.bottom-nav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav.bottom-nav button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab !== "tab-scan") stopCamera();
+      });
+    });
+
+    function isValidBarcodeCheckDigit(code) {
+      if (!/^\d{8}$|^\d{12,14}$/.test(code)) return false;
+      const digits = code.split("").map(Number);
+      const check = digits.pop();
+      let sum = 0;
+      for (let i = digits.length - 1, pos = 1; i >= 0; i--, pos++) {
+        sum += digits[i] * (pos % 2 === 1 ? 3 : 1);
+      }
+      return check === (10 - (sum % 10)) % 10;
+    }
+
+    function tokenizeIngredientsWithMeta(rawText) {
+      let text = rawText
+        .replace(/\b(may contain|allergy advice|for allergens|not suitable for|packed in a factory|manufactured on equipment)[\s\S]*/i, "")
+        .replace(/^ingredients\s*:\s*/i, "")
+        .replace(/\bin varying proportions\b/gi, "");
+
+      text = text.replace(/\bvegetable oils?\s*\(([^)]+)\)/gi, (_, inner) => {
+        return inner
+          .split(/[,&]+|\band\b/i)
+          .map((x) => x.trim())
+          .filter(Boolean)
+          .map((x) => (/\boil\b/i.test(x) ? x : `${x} oil`))
+          .join(", ");
+      });
+
+      text = text.replace(
+        /\b(acids?|fruit and plant concentrates?|fruit & plant concentrates?|plant concentrates?|fruit and vegetable concentrates?|fruit & vegetable concentrates?|colouring foods?|glazing agents?|gelling agents?|raising agents?|acidity regulators?|emulsifiers?|stabilisers?|stabilizers?|thickeners?|preservatives?|antioxidants?|humectants?|sweeteners?|vitamins?|minerals?)\s*\(/gi,
+        "("
+      );
+
+      const protectedText = text.replace(/\((\s*\d+(?:\.\d+)?\s*%)\s*\)/g, " __PCT_$1__ ");
+      const rawParts = protectedText.split(/[,;()[\].]+/);
+
+      const NON_INGREDIENT_WRAPPERS = /^(and|or|with|contains?|traces of|in varying proportions|from concentrate|prepared with|fortified with|enriched with|made with|reconstituted|ingredients?|acids?|emulsifiers?|stabilisers?|stabilizers?|thickeners?|acidity regulators?|preservatives?|antioxidants?|raising agents?|gelling agents?|firming agents?|glazing agents?|humectants?|bulking agents?|colours?|colors?|colourings?|vitamins?|minerals?|flavour enhancers?|anti[- ]caking agents?)$/i;
+
+      const items = [];
+      const seen = new Set();
+
+      rawParts.forEach((part) => {
+        let restored = part.replace(/__PCT_\s*([^_]+)__/g, " $1 ");
+        let explicitPct = null;
+        const pctMatch = restored.match(/\b(\d+(?:\.\d+)?)\s*%/);
+        if (pctMatch) explicitPct = parseFloat(pctMatch[1]);
+
+        let clean = restored
+          .replace(/[_*†‡]/g, " ")
+          .replace(/\b\d+(\.\d+)?\s*%/g, "")
+          .replace(/\bmin\.?\s*\d+\s*%/gi, "")
+          .replace(/^[a-z\s&-]+:\s*/i, "")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        if (!clean || clean.length < 2 || /^\d+$/.test(clean) || NON_INGREDIENT_WRAPPERS.test(clean)) return;
+        clean = clean.replace(/^(and|or|with|contains?)\s+/i, "").trim();
+        if (!clean || NON_INGREDIENT_WRAPPERS.test(clean)) return;
+
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          items.push({ token: clean, explicitPct, orderIndex: items.length });
+        }
+      });
+
+      return items;
+    }
+
+    function parseServingGramsFromString(str) {
+      const m = String(str || "").match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
+      return m ? parseFloat(m[1]) : null;
+    }
+
+    function extractLeadingGrams(text) {
+      const m = String(text || "").match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
+      return m ? parseFloat(m[1]) : null;
+    }
+
+    function classifySingleToken(tokenObj, isLactoseFreeLabel) {
+      const { token, explicitPct, orderIndex } = tokenObj;
+
+      for (const rule of SAFE_COMPOUND_RULES) {
+        if (rule.regex.test(token)) {
+          if (rule.type === "safe") return { status: "safe", token };
+          return {
+            status: "portion",
+            token,
+            label: rule.label,
+            maxGrams: rule.maxGrams,
+            maxPortion: rule.maxPortion,
+            explicitPct,
+            orderIndex
+          };
+        }
+      }
+
+      for (const rule of HIGH_FODMAP_TRIGGERS) {
+        if (isLactoseFreeLabel && rule.group === "Lactose") continue;
+        if (rule.regex.test(token)) {
+          return { status: "red", token, group: rule.group, item: rule.item };
+        }
+      }
+
+      for (const rule of PORTION_CAPPED_RULES) {
+        if (isLactoseFreeLabel && rule.label === "Butter") continue;
+        if (rule.regex.test(token)) {
+          return {
+            status: "portion",
+            token,
+            label: rule.label,
+            maxGrams: rule.maxGrams,
+            isSugar: Boolean(rule.isSugar),
+            maxPortion: rule.maxPortion,
+            explicitPct,
+            orderIndex
+          };
+        }
+      }
+
+      if (SAFE_INGREDIENTS_REGEX.test(token)) {
+        return { status: "safe", token };
+      }
+
+      const dbMatch = findInOpenFodmapIndex(token);
+      if (dbMatch) {
+        if (dbMatch.level === "high") {
+          return {
+            status: "red",
+            token,
+            group: dbMatch.fodmapTypes?.length ? dbMatch.fodmapTypes.join(" / ") : "High FODMAP",
+            item: dbMatch.name,
+            onlineSource: dbMatch.source
+          };
+        }
+        if (dbMatch.level === "moderate" || dbMatch.serving) {
+          return {
+            status: "portion",
+            token,
+            label: dbMatch.name,
+            maxGrams: extractLeadingGrams(dbMatch.serving),
+            maxPortion: dbMatch.serving ? `Max ${dbMatch.serving} per meal` : "Keep to a modest single serving",
+            explicitPct,
+            orderIndex,
+            onlineSource: dbMatch.source
+          };
+        }
+        return { status: "safe", token, onlineSource: dbMatch.source };
+      }
+
+      for (const rule of AMBIGUOUS_UK_TERMS) {
+        if (rule.regex.test(token)) {
+          return { status: "unknown", token, reason: rule.reason, isOpaqueLabel: true };
+        }
+      }
+
+      const cacheKey = normalizeLookupKey(token);
+      if (cacheKey && onlineIngredientCache[cacheKey]) {
+        const cached = onlineIngredientCache[cacheKey];
+        if (Date.now() - cached.savedAt < CACHE_TTL_MS) {
+          return { ...cached.result, token, explicitPct, orderIndex };
+        }
+      }
+
+      return {
+        status: "unknown",
+        token,
+        explicitPct,
+        orderIndex,
+        needsOnlineLookup: true,
+        reason: "Not in local database — pending automatic online lookup."
+      };
+    }
+
+    function flattenOffIngredients(arr, out = []) {
+      if (!Array.isArray(arr)) return out;
+      for (const item of arr) {
+        if (item && item.text) {
+          out.push({
+            text: String(item.text).replace(/[_*]/g, " ").toLowerCase().trim(),
+            percent: typeof item.percent === "number" ? item.percent : null,
+            percentEstimate: typeof item.percent_estimate === "number" ? item.percent_estimate : null
+          });
+        }
+        if (Array.isArray(item?.ingredients)) flattenOffIngredients(item.ingredients, out);
+      }
+      return out;
+    }
+
+    function inferUnitDetails(productMeta) {
+      const { servingSize = "", servingQuantity = null, productName = "", categoriesTags = [] } = productMeta || {};
+      const catText = `${productName} ${(categoriesTags || []).join(" ")}`.toLowerCase();
+
+      let inferredType = null;
+      if (/\boatcake/i.test(catText)) inferredType = "oatcake";
+      else if (/\bbiscuit|oatie|cookie|shortbread|digestive/i.test(catText)) inferredType = "biscuit";
+      else if (/\bcracker|crispbread/i.test(catText)) inferredType = "cracker";
+      else if (/\brice cake|corn cake/i.test(catText)) inferredType = "rice cake";
+      else if (/\bflapjack|cereal bar|snack bar|chocolate bar/i.test(catText)) inferredType = "bar";
+      else if (/\bbread|loaf|toast|sourdough/i.test(catText)) inferredType = "slice";
+
+      const s = String(servingSize || "").trim();
+      const unitMatch = s.match(/(\d+(?:\.\d+)?)\s*(biscuits?|oatcakes?|crackers?|rice cakes?|cakes?|bars?|slices?|portions?|servings?)\b/i);
+      const gramsInServing = parseServingGramsFromString(s) || (servingQuantity && servingQuantity > 0 ? servingQuantity : null);
+
+      if (unitMatch && gramsInServing) {
+        const count = parseFloat(unitMatch[1]) || 1;
+        let unitWord = unitMatch[2].toLowerCase().replace(/s$/, "");
+        if ((unitWord === "portion" || unitWord === "serving") && inferredType) unitWord = inferredType;
+        const unitGrams = gramsInServing / count;
+        if (unitGrams >= 3 && unitGrams <= 120 && unitWord !== "portion" && unitWord !== "serving") {
+          return { unitWord, unitGrams };
+        }
+      }
+
+      if (gramsInServing && gramsInServing >= 5 && gramsInServing <= 45 && inferredType) {
+        return { unitWord: inferredType, unitGrams: gramsInServing };
+      }
+
+      return null;
+    }
+
+    function estimateIngredientPct(hit, offFlat, nutriments, totalTokenCount) {
+      if (typeof hit.explicitPct === "number" && hit.explicitPct > 0 && hit.explicitPct <= 100) {
+        return { pct: hit.explicitPct, exact: true };
+      }
+
+      const tokLower = hit.token.toLowerCase();
+      const labelLower = (hit.label || "").toLowerCase();
+      const offMatch = offFlat.find(
+        (x) => x.text === tokLower || x.text.includes(tokLower) || tokLower.includes(x.text) || (labelLower && x.text.includes(labelLower))
+      );
+
+      if (offMatch) {
+        if (offMatch.percent && offMatch.percent > 0) return { pct: offMatch.percent, exact: true };
+        if (offMatch.percentEstimate && offMatch.percentEstimate > 0) {
+          let est = offMatch.percentEstimate;
+          if (hit.isSugar && typeof nutriments?.sugars_100g === "number" && nutriments.sugars_100g > 0) {
+            const cap = hit.orderIndex >= 2 ? nutriments.sugars_100g * 0.45 : nutriments.sugars_100g / 0.8;
+            est = Math.min(est, cap);
+          }
+          return { pct: est, exact: false };
+        }
+      }
+
+      if (hit.isSugar && typeof nutriments?.sugars_100g === "number" && nutriments.sugars_100g > 0) {
+        const sugarCap = hit.orderIndex >= 2 ? nutriments.sugars_100g * 0.4 : nutriments.sugars_100g * 1.1;
+        return { pct: Math.min(100, Math.max(1, sugarCap)), exact: false };
+      }
+
+      if (totalTokenCount === 1) return { pct: 100, exact: true };
+      return { pct: null, exact: false };
+    }
+
+    function computeLimitingPortion(portionHits, productMeta, totalTokenCount) {
+      if (!portionHits || portionHits.length === 0) return null;
+
+      const offFlat = flattenOffIngredients(productMeta?.offIngredients);
+      const nutriments = productMeta?.nutriments || {};
+      const unitInfo = inferUnitDetails(productMeta);
+      const packGrams = parseServingGramsFromString(productMeta?.quantity);
+
+      const evaluated = portionHits.map((hit) => {
+        const maxIngGrams = hit.maxGrams;
+        const { pct, exact } = estimateIngredientPct(hit, offFlat, nutriments, totalTokenCount);
+
+        let maxProductGrams = null;
+        if (maxIngGrams && pct && pct > 0) maxProductGrams = (maxIngGrams / pct) * 100;
+
+        let maxUnits = null;
+        if (maxProductGrams && unitInfo) maxUnits = Math.floor(maxProductGrams / unitInfo.unitGrams);
+
+        return { ...hit, pct, exactPct: exact, maxProductGrams, maxUnits, unitInfo, packGrams };
+      });
+
+      const withProductGrams = evaluated.filter((e) => e.maxProductGrams !== null);
+      if (withProductGrams.length > 0) {
+        withProductGrams.sort((a, b) => a.maxProductGrams - b.maxProductGrams);
+        return withProductGrams[0];
+      }
+
+      const withRawGrams = evaluated.filter((e) => typeof e.maxGrams === "number");
+      if (withRawGrams.length > 0) {
+        withRawGrams.sort((a, b) => a.maxGrams - b.maxGrams);
+        return withRawGrams[0];
+      }
+
+      return evaluated[0];
+    }
+
+    function capitalizeFirstOnly(str) {
+      const s = String(str || "").trim();
+      return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : "";
+    }
+
+    async function resolveIngredientOnline(token) {
+      const cacheKey = normalizeLookupKey(token);
+      if (!cacheKey) return { status: "unknown", token, reason: "Ingredient not recognised." };
+
+      if (onlineIngredientCache[cacheKey] && Date.now() - onlineIngredientCache[cacheKey].savedAt < CACHE_TTL_MS) {
+        return { ...onlineIngredientCache[cacheKey].result, token };
+      }
+
+      let wikiTitle = "";
+      let wikiUrl = "";
+      let wikiText = "";
+      let wikiCategories = "";
+      let wikidataDesc = "";
+      let offCanonical = "";
+      let epmcSnippet = "";
+      let epmcUrl = "";
+
+      await Promise.all([
+        (async () => {
+          try {
+            const sentenceTitle = capitalizeFirstOnly(token);
+            const exactParams = new URLSearchParams({
+              action: "query", format: "json", titles: `${sentenceTitle}|${token}`, redirects: "1",
+              prop: "extracts|categories|info", exintro: "1", explaintext: "1", cllimit: "20", inprop: "url", origin: "*"
+            });
+            const exactData = await fetchJsonWithTimeout(`https://en.wikipedia.org/w/api.php?${exactParams}`, 4500);
+            const exactPages = Object.values(exactData?.query?.pages || {}).filter((p) => !p.missing && p.extract);
+
+            if (exactPages.length > 0) {
+              const p = exactPages[0];
+              wikiTitle = p.title || "";
+              wikiUrl = p.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(wikiTitle)}`;
+              wikiText = (p.extract || "").slice(0, 1000);
+              wikiCategories = (p.categories || []).map((c) => c.title).join(" ");
+            } else {
+              const searchParams = new URLSearchParams({
+                action: "query", format: "json", generator: "search", gsrsearch: `intitle:"${token}"`, gsrlimit: "2",
+                prop: "extracts|categories|info", exintro: "1", explaintext: "1", cllimit: "20", inprop: "url", origin: "*"
+              });
+              let searchData = await fetchJsonWithTimeout(`https://en.wikipedia.org/w/api.php?${searchParams}`, 4500);
+              let pages = Object.values(searchData?.query?.pages || {}).filter((p) => p.extract);
+
+              if (!pages.length) {
+                const broadParams = new URLSearchParams({
+                  action: "query", format: "json", generator: "search", gsrsearch: `${token} food OR additive OR ingredient`, gsrlimit: "2",
+                  prop: "extracts|categories|info", exintro: "1", explaintext: "1", cllimit: "20", inprop: "url", origin: "*"
+                });
+                searchData = await fetchJsonWithTimeout(`https://en.wikipedia.org/w/api.php?${broadParams}`, 4500);
+                pages = Object.values(searchData?.query?.pages || {}).filter((p) => p.extract);
+              }
+
+              if (pages.length) {
+                const p = pages[0];
+                wikiTitle = p.title || "";
+                wikiUrl = p.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(wikiTitle)}`;
+                wikiText = (p.extract || "").slice(0, 1000);
+                wikiCategories = (p.categories || []).map((c) => c.title).join(" ");
+              }
+            }
+          } catch {
+            // Ignore
+          }
+        })(),
+
+        (async () => {
+          try {
+            const wdParams = new URLSearchParams({ action: "wbsearchentities", search: token, language: "en", limit: "3", format: "json", origin: "*" });
+            const wd = await fetchJsonWithTimeout(`https://www.wikidata.org/w/api.php?${wdParams}`, 4000);
+            const hit = (wd?.search || []).find((x) => x.description);
+            if (hit) wikidataDesc = `${hit.label || ""}: ${hit.description || ""}`;
+          } catch {
+            // Ignore
+          }
+        })(),
+
+        (async () => {
+          try {
+            const data = await fetchJsonWithTimeout(`https://world.openfoodfacts.org/api/v3/taxonomy_suggestions?tagtype=ingredients&lc=en&string=${encodeURIComponent(token)}`, 4000);
+            if (Array.isArray(data?.options) && data.options.length > 0) offCanonical = data.options[0].text || data.options[0].id || "";
+          } catch {
+            // Ignore
+          }
+        })(),
+
+        (async () => {
+          try {
+            const q = encodeURIComponent(`("${token}") AND ("low fodmap" OR "high fodmap" OR FODMAP OR sorbitol OR fructan)`);
+            const data = await fetchJsonWithTimeout(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${q}&resultType=core&format=json&pageSize=3`, 4500);
+            const hits = data?.resultList?.result || [];
+            for (const h of hits) {
+              const abs = `${h.title || ""} ${h.abstractText || ""}`;
+              if (abs.toLowerCase().includes(token.toLowerCase())) {
+                epmcSnippet = abs.slice(0, 750);
+                epmcUrl = h.pmid ? `https://europepmc.org/article/MED/${h.pmid}` : `https://europepmc.org/search?query=${q}`;
+                break;
+              }
+            }
+          } catch {
+            // Ignore
+          }
+        })()
+      ]);
+
+      const result = evaluateOnlineEvidence(token, { wikiTitle, wikiUrl, wikiText, wikiCategories, wikidataDesc, offCanonical, epmcSnippet, epmcUrl });
+
+      onlineIngredientCache[cacheKey] = { savedAt: Date.now(), result };
+      saveJson(ONLINE_CACHE_KEY, onlineIngredientCache);
+      updateCacheStatsUI();
+
+      return { ...result, token };
+    }
+
+    function evaluateOnlineEvidence(token, { wikiTitle, wikiUrl, wikiText, wikiCategories, wikidataDesc, offCanonical, epmcSnippet, epmcUrl }) {
+      const combinedTitleAndCanonical = `${wikiTitle} ${offCanonical}`.trim();
+      const shortSummary = wikiText ? wikiText.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ") : wikidataDesc;
+
+      if (combinedTitleAndCanonical) {
+        for (const rule of HIGH_FODMAP_TRIGGERS) {
+          if (rule.regex.test(wikiTitle) || rule.regex.test(offCanonical)) {
+            return { status: "red", group: rule.group, item: `${rule.item} (via ${wikiTitle || offCanonical})`, onlineSource: "Wikipedia / Taxonomy Synonym", sourceUrl: wikiUrl };
+          }
+        }
+        for (const rule of PORTION_CAPPED_RULES) {
+          if (rule.regex.test(wikiTitle) || rule.regex.test(offCanonical)) {
+            return { status: "portion", label: rule.label, maxGrams: rule.maxGrams, isSugar: Boolean(rule.isSugar), maxPortion: rule.maxPortion, onlineSource: "Wikipedia / Taxonomy Synonym" };
+          }
+        }
+        if (SAFE_INGREDIENTS_REGEX.test(wikiTitle) || SAFE_INGREDIENTS_REGEX.test(offCanonical)) {
+          return { status: "safe", onlineSource: "Wikipedia / Taxonomy Synonym" };
+        }
+        const dbHit = findInOpenFodmapIndex(wikiTitle) || findInOpenFodmapIndex(offCanonical);
+        if (dbHit) {
+          if (dbHit.level === "high") {
+            return { status: "red", group: (dbHit.fodmapTypes || ["High FODMAP"]).join(" / "), item: `${dbHit.name} (via ${wikiTitle})`, onlineSource: dbHit.source };
+          }
+          if (dbHit.level === "moderate" || dbHit.serving) {
+            return { status: "portion", label: dbHit.name, maxGrams: extractLeadingGrams(dbHit.serving), maxPortion: dbHit.serving ? `Max ${dbHit.serving} per meal` : "Keep to a modest single serving", onlineSource: dbHit.source };
+          }
+          return { status: "safe", onlineSource: dbHit.source };
+        }
+      }
+
+      const combinedLit = `${wikiText} ${epmcSnippet}`;
+      if (combinedLit) {
+        const escapedTok = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const explicitHigh = new RegExp(`(${escapedTok}|this (food|fruit|berry|compound|sugar|polyol|fibre|fiber))[^.]{0,110}\\b(high[- ]fodmap|high in fodmap|high in sorbitol|contains? high levels? of fodmap|fodmap trigger)\\b`, "i");
+        const explicitLow = new RegExp(`(${escapedTok}|this (food|compound|ingredient))[^.]{0,110}\\b(low[- ]fodmap|low in fodmap|free of fodmap|fodmap[- ]free|negligible fodmap)\\b`, "i");
+
+        if (explicitHigh.test(combinedLit) && !explicitLow.test(combinedLit)) {
+          return { status: "red", group: "FODMAP (Online Literature)", item: wikiTitle || token, onlineSource: epmcSnippet ? "Europe PMC Study" : "Wikipedia", sourceUrl: epmcUrl || wikiUrl };
+        }
+        if (explicitLow.test(combinedLit) && !explicitHigh.test(combinedLit)) {
+          return { status: "safe", onlineSource: epmcSnippet ? "Europe PMC Study" : "Wikipedia" };
+        }
+      }
+
+      const encycloBlob = `${wikiText} ${wikiCategories} ${wikidataDesc}`.toLowerCase();
+      if (encycloBlob.trim()) {
+        if (/\b(sugar alcohol|polyol|fructan|fructooligosaccharide|inulin|oligosaccharide|galactooligosaccharide)\b/i.test(encycloBlob)) {
+          return { status: "red", group: "Polyols / Oligosaccharides", item: wikiTitle || token, onlineSource: "Wikipedia Chemistry Check", sourceUrl: wikiUrl };
+        }
+
+        const isNonCarbOrSafeAdditiveClass = /\b(inorganic compound|mineral|salt of|sodium salt|potassium salt|calcium salt|magnesium salt|iron salt|phosphate|sulphate|sulfate|sulphite|sulfite|carbonate|bicarbonate|chloride|nitrate|nitrite|sorbate|benzoate|citrate|acetate|tartrate|vitamin|amino acid|fatty acid|essential oil|vegetable oil|triglyceride|wax|waxes|plant wax|glazing agent|aliphatic esters|e901|e902|e903|e904|mineral supplement|leavening agent|acidity regulator|food coloring|food colouring|food pigment|carotenoid|anthocyanin|chlorophyll|synthetic sweetener|non-nutritive sweetener|artificial sweetener|modified starch)\b/i.test(encycloBlob);
+        const hasCarbOrTriggerRisk = /\b(sugar|fructose|lactose|galactose|polyol|sugar alcohol|fructan|oligosaccharide|polysaccharide|dietary fiber|dietary fibre|prebiotic|milk|dairy|whey|casein|legume|pulse|bean|lentil|chickpea|pea protein|wheat|barley|rye|allium|onion|garlic|apple|pear|fermentable|carbohydrate)\b/i.test(encycloBlob);
+
+        if (isNonCarbOrSafeAdditiveClass && !hasCarbOrTriggerRisk) {
+          return { status: "safe", onlineSource: "Wikipedia" };
+        }
+      }
+
+      return {
+        status: "unknown",
+        reason: shortSummary ? `Not certified low FODMAP. Online summary: "${shortSummary}"` : "Not certified or confirmed low FODMAP in free databases.",
+        sourceUrl: wikiUrl
+      };
+    }
+
+    function buildFinalAnalysis(classified, isCertifiedLowFodmap, isLactoseFreeLabel, productMeta) {
+      const redHits = classified.filter((c) => c.status === "red");
+      const portionHits = [];
+      const seenPortions = new Set();
+      for (const c of classified) {
+        if (c.status === "portion" && !seenPortions.has(c.label)) {
+          seenPortions.add(c.label);
+          portionHits.push(c);
+        }
+      }
+      const unknownHits = classified.filter((c) => c.status === "unknown");
+      const limitingPortion = redHits.length > 0 ? null : computeLimitingPortion(portionHits, productMeta, classified.length);
+
+      let level = "green";
+      let verdict = "LOW FODMAP";
+
+      if (redHits.length > 0) {
+        level = "red";
+        verdict = "NOT LOW FODMAP";
+      } else if (unknownHits.length > 0 && !isCertifiedLowFodmap) {
+        level = "amber";
+        verdict = "NOT CERTIFIED — REVIEW INGREDIENTS BELOW";
+      } else if (isCertifiedLowFodmap) {
+        level = "green";
+        verdict = "LOW FODMAP (CERTIFIED)";
+      } else {
+        level = "green";
+        verdict = limitingPortion ? "LOW FODMAP (PORTION LIMIT APPLIES)" : "LOW FODMAP";
+      }
+
+      return { level, verdict, redHits, portionHits, limitingPortion, unknownHits, classified, isCertifiedLowFodmap, isLactoseFreeLabel };
+    }
+
+    function analyzeIngredientsSync(rawText, labelsTags = [], productMeta = {}) {
+      const labelsStr = (labelsTags || []).join(" ").toLowerCase();
+      const isCertifiedLowFodmap = /low[- ]?fodmap|monash|fodmap[- ]?friendly/i.test(labelsStr);
+      const isLactoseFreeLabel = /lactose[- ]?free/i.test(labelsStr + " " + rawText);
+      const tokens = tokenizeIngredientsWithMeta(rawText);
+      const classified = tokens.map((t) => classifySingleToken(t, isLactoseFreeLabel));
+      return buildFinalAnalysis(classified, isCertifiedLowFodmap, isLactoseFreeLabel, productMeta);
+    }
+
+    async function analyzeIngredientsWithOnlineLookup(rawText, labelsTags = [], productMeta = {}, onProgress) {
+      const labelsStr = (labelsTags || []).join(" ").toLowerCase();
+      const isCertifiedLowFodmap = /low[- ]?fodmap|monash|fodmap[- ]?friendly/i.test(labelsStr);
+      const isLactoseFreeLabel = /lactose[- ]?free/i.test(labelsStr + " " + rawText);
+
+      const tokens = tokenizeIngredientsWithMeta(rawText);
+      let classified = tokens.map((t) => classifySingleToken(t, isLactoseFreeLabel));
+
+      const pendingIndices = [];
+      classified.forEach((c, idx) => {
+        if (c.status === "unknown" && c.needsOnlineLookup) pendingIndices.push(idx);
+      });
+
+      if (pendingIndices.length > 0) {
+        if (onProgress) onProgress(pendingIndices.length);
+        const toLookup = pendingIndices.slice(0, 12);
+        const resolvedList = await Promise.all(toLookup.map((idx) => resolveIngredientOnline(classified[idx].token)));
+        toLookup.forEach((idx, i) => {
+          classified[idx] = { ...resolvedList[i], explicitPct: classified[idx].explicitPct, orderIndex: classified[idx].orderIndex };
+        });
+      }
+
+      return buildFinalAnalysis(classified, isCertifiedLowFodmap, isLactoseFreeLabel, productMeta);
+    }
+
+    function resolvePhysicalUkStores(product) {
+      const storesArr = (product.stores_tags || [])
+        .map((s) => s.replace(/^en:/, "").replace(/-/g, " "))
+        .filter((s) => !ONLINE_ONLY_REGEX.test(s));
+      const combinedText = `${product.brands || ""} ${storesArr.join(" ")}`;
+      const matchedShops = new Set();
+      for (const shop of UK_SHOPS) {
+        if (shop.brandRegex.test(combinedText)) matchedShops.add(shop.name);
+      }
+      return [...matchedShops];
+    }
+
+    async function lookupBarcode(barcode) {
+      const cleanCode = String(barcode).replace(/\D/g, "");
+      if (!cleanCode) return;
+
+      scanStatusEl.textContent = `Looking up barcode ${cleanCode} on Open Food Facts...`;
+      scanResultEl.classList.add("hidden");
+
+      try {
+        const fields = "code,product_name,brands,stores_tags,ingredients_text,ingredients,labels_tags,quantity,serving_size,serving_quantity,nutriments,categories_tags";
+        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${cleanCode}.json?fields=${fields}`);
+        const data = await res.json();
+
+        if (data.status !== 1 || !data.product) {
+          scanStatusEl.textContent = `Barcode ${cleanCode} not found in Open Food Facts. Try "Scan Ingredients (OCR)"!`;
+          renderNotFound(cleanCode);
+          return;
+        }
+
+        const p = data.product;
+        const shops = resolvePhysicalUkStores(p);
+        const ingredients = p.ingredients_text || "";
+
+        if (!ingredients.trim()) {
+          scanStatusEl.textContent = `Product found, but ingredients text is missing. Tap "Scan Ingredients (OCR)"!`;
+          renderNoIngredients(p, cleanCode);
+          return;
+        }
+
+        const productMeta = {
+          offIngredients: p.ingredients || [],
+          servingSize: p.serving_size || "",
+          servingQuantity: p.serving_quantity ? parseFloat(p.serving_quantity) : null,
+          nutriments: p.nutriments || {},
+          categoriesTags: p.categories_tags || [],
+          productName: p.product_name || "",
+          quantity: p.quantity || ""
+        };
+
+        const analysis = await analyzeIngredientsWithOnlineLookup(ingredients, p.labels_tags, productMeta, (count) => {
+          scanStatusEl.textContent = `Searching online separately for ${count} unrecognised ingredient(s)...`;
+          scanResultEl.className = "card";
+          scanResultEl.innerHTML = `<div style="font-weight:700;">⏳ Searching online for ${count} unrecognised ingredient(s)...</div>`;
+        });
+
+        scanStatusEl.textContent = `Checked barcode ${cleanCode}.`;
+
+        const record = {
+          code: cleanCode,
+          name: p.product_name || "Unnamed Product",
+          brands: p.brands || "",
+          quantity: p.quantity || "",
+          shops,
+          ingredients,
+          analysis,
+          timestamp: Date.now()
+        };
+
+        renderScanResult(record);
+        saveToHistory(record);
+      } catch (err) {
+        console.error(err);
+        scanStatusEl.textContent = "Network error fetching product. Check connection or use offline OCR scan.";
+      }
+    }
+
+    function renderNotFound(code) {
+      scanResultEl.className = "card card-amber";
+      scanResultEl.innerHTML = `
+        <div class="verdict-banner verdict-amber">🟠 NOT IN DATABASE (${escapeHtml(code)})</div>
+        <p class="muted">Many UK supermarket own-brands (or internal store codes starting with 2) aren't logged yet.</p>
+        <p class="small" style="margin-top:8px;">👉 Tap <strong>Scan Ingredients (OCR)</strong> above to read the packet text directly.</p>
+      `;
+    }
+
+    function renderNoIngredients(p, code) {
+      scanResultEl.className = "card card-amber";
+      scanResultEl.innerHTML = `
+        <div class="verdict-banner verdict-amber">🟠 INGREDIENTS MISSING IN DATABASE</div>
+        <div class="result-title">${escapeHtml(p.product_name || "Product " + code)}</div>
+        <p class="muted">${escapeHtml(p.brands || "")}</p>
+        <p class="small" style="margin-top:8px;">Tap <strong>Scan Ingredients (OCR)</strong> above to scan the packet directly.</p>
+      `;
+    }
+
+    function formatLimitingPortionHtml(limit) {
+      if (!limit) return "";
+      let mainLine = "";
+      let subLine = "";
+
+      if (limit.maxProductGrams) {
+        const roundedGrams = Math.floor(limit.maxProductGrams);
+        const pctLabel = limit.pct ? `${Math.round(limit.pct)}%` : "";
+        const pctTag = limit.exactPct ? pctLabel : `~${pctLabel} est.`;
+
+        if (limit.maxUnits !== null && limit.unitInfo) {
+          const plural = limit.maxUnits === 1 ? limit.unitInfo.unitWord : `${limit.unitInfo.unitWord}s`;
+          mainLine = limit.maxUnits < 1
+            ? `Max ${roundedGrams}g of product (less than 1 ${limit.unitInfo.unitWord}) per meal`
+            : `Max ${limit.maxUnits} ${plural} (approx. ${roundedGrams}g of product) per meal`;
+          subLine = `Strictest limit: ${limit.label} (max ${limit.maxGrams}g allowed; ${pctTag} of product, ${limit.unitInfo.unitGrams}g per ${limit.unitInfo.unitWord}).`;
+        } else if (limit.packGrams && roundedGrams >= limit.packGrams) {
+          mainLine = `Up to full ${limit.packGrams}g pack is within limit (max ${roundedGrams}g per meal)`;
+          subLine = `Strictest limit: ${limit.label} (max ${limit.maxGrams}g allowed; ${pctTag} of product).`;
+        } else {
+          mainLine = `Max ${roundedGrams}g of this product per meal`;
+          subLine = `Strictest limit: ${limit.label} (max ${limit.maxGrams}g allowed; ${pctTag} of product).`;
+        }
+      } else {
+        mainLine = `${limit.label}: ${limit.maxPortion}`;
+        subLine = `Strictest ingredient limit (exact product amount depends on recipe % not printed on label).`;
+      }
+
+      return `
+        <div class="portion-warning-box">
+          <div class="portion-warning-title">⚠️ DO NOT EXCEED RECOMMENDED PORTION SIZE</div>
+          <div class="portion-main-line">${escapeHtml(mainLine)}</div>
+          <div class="portion-sub-line">${escapeHtml(subLine)} Exceeding this portion size can trigger symptoms.</div>
+        </div>
+      `;
+    }
+
+    function renderScanResult(record) {
+      const { analysis, shops } = record;
+      const cardClass = analysis.level === "green" ? "card-green" : analysis.level === "amber" ? "card-amber" : "card-red";
+      const bannerClass = analysis.level === "green" ? "verdict-green" : analysis.level === "amber" ? "verdict-amber" : "verdict-red";
+      const icon = analysis.level === "green" ? "🟢" : analysis.level === "amber" ? "🟠" : "🔴";
+
+      const shopsHtml = shops.length
+        ? shops.map((s) => `<span class="badge badge-shop">🛒 ${escapeHtml(s)}</span>`).join("")
+        : `<span class="muted small">Shop not tagged (check physical UK shelves)</span>`;
+
+      const portionWarningHtml = analysis.level !== "red" ? formatLimitingPortionHtml(analysis.limitingPortion) : "";
+
+      const redHtml = analysis.redHits
+        .map((h) => `<li class="hit-red"><strong>${escapeHtml(h.group)}:</strong> <strong>${escapeHtml(h.token)}</strong> (${escapeHtml(h.item)})</li>`)
+        .join("");
+
+      const uncertifiedSectionHtml = analysis.unknownHits.length
+        ? `
+          <div class="uncertified-box">
+            <div class="small" style="font-weight:700;">
+              ℹ️ Note: ${analysis.unknownHits.length} ingredient(s) are not certified or definitively confirmed low FODMAP.
+            </div>
+            <details>
+              <summary>View uncertified ingredient(s) (${analysis.unknownHits.length}) &amp; make up your own mind</summary>
+              <ul class="trigger-list">
+                ${analysis.unknownHits
+                  .map((u) => {
+                    const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(`"${u.token}" low fodmap`)}`;
+                    return `<li class="hit-amber">
+                      <strong>${escapeHtml(u.token)}:</strong> ${escapeHtml(u.reason)}
+                      <div style="margin-top:4px;">
+                        ${u.sourceUrl ? `<a class="ext-link" href="${escapeHtml(u.sourceUrl)}" target="_blank" rel="noopener">Wikipedia</a> &bull; ` : ""}
+                        <a class="ext-link" href="${searchUrl}" target="_blank" rel="noopener">Web search "${escapeHtml(u.token)} low FODMAP" &rarr;</a>
+                      </div>
+                    </li>`;
+                  })
+                  .join("")}
+              </ul>
+            </details>
+          </div>
+        `
+        : "";
+
+      const tokenChipsHtml = (analysis.classified || [])
+        .map((c) => {
+          const cls = c.status === "red" ? "badge-red" : c.status === "unknown" ? "badge-amber" : "badge-green";
+          const tag = c.status === "portion" ? " (portion limit)" : c.status === "unknown" ? " (uncertified)" : "";
+          return `<span class="token-chip ${cls}">${escapeHtml(c.token)}${tag}</span>`;
+        })
+        .join("");
+
+      scanResultEl.className = `card ${cardClass}`;
+      scanResultEl.innerHTML = `
+        <div class="verdict-banner ${bannerClass}">
+          <span>${icon} ${escapeHtml(analysis.verdict)}</span>
+        </div>
+
+        <div class="result-title">${escapeHtml(record.name)}</div>
+        <p class="muted">${escapeHtml(record.brands)} ${record.quantity ? "• " + escapeHtml(record.quantity) : ""}</p>
+        <div style="margin-top:8px;">${shopsHtml} ${analysis.isLactoseFreeLabel ? `<span class="badge badge-green">Lactose-Free Label</span>` : ""}</div>
+
+        ${portionWarningHtml}
+        ${redHtml ? `<ul class="trigger-list">${redHtml}</ul>` : ""}
+        ${uncertifiedSectionHtml}
+
+        ${
+          analysis.level === "green" && !analysis.limitingPortion
+            ? `<p class="small" style="color:var(--green); font-weight:600; margin-top:10px;">All ingredients are generally considered low FODMAP with no portion restrictions flagged. Always verify physical packaging.</p>`
+            : ""
+        }
+
+        <details>
+          <summary>Ingredient Breakdown (${(analysis.classified || []).length}) &amp; Raw Text</summary>
+          <div class="token-chips">${tokenChipsHtml}</div>
+          <p class="muted small" style="margin-top:8px;">${escapeHtml(record.ingredients)}</p>
+        </details>
+
+        <button class="btn btn-secondary" style="margin-top:12px;" onclick="startCamera()">📷 Scan Another Barcode</button>
+      `;
+    }
+
+    btnStartCam.addEventListener("click", () => startCamera());
+    btnStopCam.addEventListener("click", stopCamera);
+
+    cameraSelect.addEventListener("change", () => {
+      selectedDeviceId = cameraSelect.value || null;
+      if (cameraStream) startCamera();
+    });
+
+    btnManualScan.addEventListener("click", async () => {
+      if (!cameraStream || videoEl.readyState < 2) {
+        await startCamera();
+        return;
+      }
+      scanStatusEl.textContent = `Running manual multi-engine scan (${activeEnginesLabel()})...`;
+      const code = await detectBarcodeFromVideo(true);
+      if (code) handleDetectedCode(code);
+      else scanStatusEl.textContent = `No barcode decoded yet (${videoEl.videoWidth}x${videoEl.videoHeight}). Hold 15–25cm away in good light, switch camera lens if blurry, or tap 📸 Scan Barcode Photo.`;
+    });
+
+    async function populateCameras(currentTrack) {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videos = devices.filter((d) => d.kind === "videoinput");
+        if (videos.length > 1) {
+          const currentId = currentTrack?.getSettings?.().deviceId || selectedDeviceId || "";
+          cameraSelect.innerHTML = videos
+            .map((d, idx) => `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === currentId ? "selected" : ""}>📷 ${escapeHtml(d.label || "Camera " + (idx + 1))}</option>`)
+            .join("");
+          cameraSelectRow.classList.remove("hidden");
+        } else {
+          cameraSelectRow.classList.add("hidden");
+        }
+      } catch {
+        cameraSelectRow.classList.add("hidden");
+      }
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        scanStatusEl.textContent = "Camera API blocked on this URL. Use http://localhost or HTTPS, or tap 📸 Scan Barcode Photo.";
+        return;
+      }
+
+      stopCamera();
+      scanStatusEl.textContent = "Opening camera...";
+
+      try {
+        const videoConstraints = selectedDeviceId
+          ? { deviceId: { exact: selectedDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } };
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+
+        const track = cameraStream.getVideoTracks()[0];
+        if (track && track.getCapabilities) {
+          const caps = track.getCapabilities();
+          if (caps.focusMode && caps.focusMode.includes("continuous")) {
+            track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+          }
+        }
+
+        await populateCameras(track);
+
+        videoEl.classList.add("active");
+        videoEl.srcObject = cameraStream;
+        await videoEl.play();
+
+        guideEl.style.display = "block";
+        livePillEl.style.display = "block";
+        placeholderEl.style.display = "none";
+        btnStartCam.classList.add("hidden");
+        btnManualScan.classList.remove("hidden");
+        btnStopCam.classList.remove("hidden");
+
+        framesScanned = 0;
+        const resStr = `${videoEl.videoWidth || "?"}x${videoEl.videoHeight || "?"}`;
+        scanStatusEl.textContent = `Camera live (${resStr}) • Engines: ${activeEnginesLabel()} • Hold barcode inside box.`;
+
+        const tick = async (now) => {
+          if (!cameraStream) return;
+          if (!isDecoding && now - lastScanTimestamp >= 220 && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+            isDecoding = true;
+            lastScanTimestamp = now;
+            try {
+              const code = await detectBarcodeFromVideo(false);
+              framesScanned++;
+              livePillEl.textContent = `🟢 Auto-detecting (${framesScanned})`;
+              if (code) {
+                handleDetectedCode(code);
+                return;
+              }
+            } catch (err) {
+              scanStatusEl.textContent = `Scan frame warning: ${err.message || err}`;
+            } finally {
+              isDecoding = false;
+            }
+          }
+          if (cameraStream) rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch (err) {
+        stopCamera();
+        scanStatusEl.textContent = `Camera failed: ${err.name || "Error"} — ${err.message || "check permission or HTTPS."}`;
+      }
+    }
+
+    function decodeWithQuagga(dataUrl) {
+      return new Promise((resolve) => {
+        if (!window.Quagga) return resolve(null);
+        let settled = false;
+        const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 750);
+
+        try {
+          window.Quagga.decodeSingle(
+            {
+              src: dataUrl, numOfWorkers: 0, locate: true, inputStream: { size: 800 },
+              locator: { patchSize: "medium", halfSample: true },
+              decoder: { readers: ["ean_reader", "ean_8_reader", "upc_reader", "upc_e_reader"] }
+            },
+            (result) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              if (result && result.codeResult && result.codeResult.code) {
+                const code = result.codeResult.code;
+                const fmt = result.codeResult.format;
+                const errs = (result.codeResult.decodedCodes || []).filter((x) => x.error !== undefined).map((x) => x.error);
+                const avgErr = errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : 0;
+                if (avgErr < 0.25 && (fmt === "upc_e" || isValidBarcodeCheckDigit(code))) {
+                  resolve(code);
+                  return;
+                }
+              }
+              resolve(null);
+            }
+          );
+        } catch {
+          if (!settled) { settled = true; clearTimeout(timer); resolve(null); }
+        }
+      });
+    }
+
+    async function decodeWithZXing(imageData) {
+      if (!window.ZXingWASM || !zxingReady) return null;
+      try {
+        const results = await ZXingWASM.readBarcodes(imageData, {
+          tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 1
+        });
+        if (results && results.length > 0 && results[0].text) {
+          const code = results[0].text.trim();
+          if (/^\d{8,14}$/.test(code)) return code;
+        }
+      } catch {
+        // Ignore
+      }
+      return null;
+    }
+
+    async function detectBarcodeFromVideo(exhaustive) {
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      if (!vw || !vh) return null;
+
+      if (nativeDetector) {
+        try {
+          const hits = await nativeDetector.detect(videoEl);
+          if (hits && hits.length > 0 && hits[0].rawValue) return hits[0].rawValue;
+        } catch {
+          // Fall through
+        }
+      }
+
+      const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+      const cropW = Math.floor(vw * 0.84);
+      const cropH = Math.floor(vh * 0.52);
+      const cropX = Math.floor((vw - cropW) / 2);
+      const cropY = Math.floor((vh - cropH) / 2);
+
+      canvasEl.width = cropW;
+      canvasEl.height = cropH;
+      ctx.drawImage(videoEl, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+      if (window.Quagga) {
+        const qCode = await decodeWithQuagga(canvasEl.toDataURL("image/jpeg", 0.9));
+        if (qCode) return qCode;
+      }
+
+      const zCode = await decodeWithZXing(ctx.getImageData(0, 0, cropW, cropH));
+      if (zCode) return zCode;
+
+      if (exhaustive || framesScanned % 3 === 0) {
+        canvasEl.width = vw;
+        canvasEl.height = vh;
+        ctx.drawImage(videoEl, 0, 0, vw, vh);
+
+        if (window.Quagga) {
+          const qFull = await decodeWithQuagga(canvasEl.toDataURL("image/jpeg", 0.9));
+          if (qFull) return qFull;
+        }
+        const zFull = await decodeWithZXing(ctx.getImageData(0, 0, vw, vh));
+        if (zFull) return zFull;
+      }
+
+      return null;
+    }
+
+    function handleDetectedCode(code) {
+      if (navigator.vibrate) navigator.vibrate(100);
+      stopCamera();
+      document.getElementById("manual-barcode").value = code;
+      lookupBarcode(code);
+    }
+
+    function stopCamera() {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (cameraStream) { cameraStream.getTracks().forEach((t) => t.stop()); cameraStream = null; }
+      isDecoding = false;
+      videoEl.classList.remove("active");
+      videoEl.srcObject = null;
+      guideEl.style.display = "none";
+      livePillEl.style.display = "none";
+      placeholderEl.style.display = "block";
+      btnStartCam.classList.remove("hidden");
+      btnManualScan.classList.add("hidden");
+      btnStopCam.classList.add("hidden");
+    }
+
+    document.getElementById("btn-barcode-photo").addEventListener("click", () => barcodePhotoInput.click());
+    document.getElementById("btn-ocr-photo").addEventListener("click", () => ocrFileInput.click());
+
+    barcodePhotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      scanStatusEl.textContent = "Scanning barcode from photo...";
+      try {
+        if (nativeDetector) {
+          const bmp = await createImageBitmap(file);
+          const hits = await nativeDetector.detect(bmp);
+          if (hits?.length && hits[0].rawValue) { handleDetectedCode(hits[0].rawValue); return; }
+        }
+        if (window.Quagga) {
+          const url = URL.createObjectURL(file);
+          const qCode = await decodeWithQuagga(url);
+          URL.revokeObjectURL(url);
+          if (qCode) { handleDetectedCode(qCode); return; }
+        }
+        if (window.ZXingWASM && zxingReady) {
+          const results = await ZXingWASM.readBarcodes(file, {
+            tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 1
+          });
+          if (results?.length && results[0].text) { handleDetectedCode(results[0].text); return; }
+        }
+        scanStatusEl.textContent = "Could not detect a barcode in that photo—ensure all bars are sharp and uncropped, or type the digits.";
+      } catch (err) {
+        scanStatusEl.textContent = `Barcode photo error: ${err.message || err}`;
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    document.getElementById("btn-lookup").addEventListener("click", () => {
+      const val = document.getElementById("manual-barcode").value.trim();
+      if (val) lookupBarcode(val);
+    });
+    document.getElementById("manual-barcode").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const val = e.target.value.trim();
+        if (val) lookupBarcode(val);
+      }
+    });
+
+    ocrFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      scanStatusEl.textContent = "Loading local OCR reader (first time takes ~5–10s)...";
+      scanResultEl.classList.add("hidden");
+
+      try {
+        if (!ocrWorker) ocrWorker = await Tesseract.createWorker("eng");
+        scanStatusEl.textContent = "Reading ingredients label...";
+        const { data: { text } } = await ocrWorker.recognize(file);
+
+        const cleanedOcr = text.replace(/\n+/g, " ").replace(/\s+/g, " ").trim();
+        if (!cleanedOcr || cleanedOcr.length < 5) {
+          scanStatusEl.textContent = "Couldn't read text clearly. Try taking a closer, well-lit photo of the ingredients box.";
+          return;
+        }
+
+        const analysis = await analyzeIngredientsWithOnlineLookup(cleanedOcr, [], {}, (count) => {
+          scanStatusEl.textContent = `Searching online separately for ${count} unrecognised ingredient(s)...`;
+        });
+
+        scanStatusEl.textContent = "OCR scan complete!";
+
+        const record = {
+          code: "OCR",
+          name: "Packet Label Scan (OCR)",
+          brands: "Scanned directly from physical packaging",
+          quantity: "",
+          shops: [],
+          ingredients: cleanedOcr,
+          analysis,
+          timestamp: Date.now()
+        };
+
+        renderScanResult(record);
+        saveToHistory(record);
+      } catch (err) {
+        console.error(err);
+        scanStatusEl.textContent = "OCR failed. Try cropping closer to the ingredients list.";
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    const shopPillsEl = document.getElementById("shop-pills");
+    const mealsHeadingEl = document.getElementById("meals-heading");
+    const mealsListEl = document.getElementById("meals-list");
+    const shopFetchStatusEl = document.getElementById("shop-fetch-status");
+    const shopProductsListEl = document.getElementById("shop-products-list");
+
+    function renderShopSelector() {
+      shopPillsEl.innerHTML = UK_SHOPS.map(
+        (shop) => `<button class="shop-pill ${shop.id === activeShopId ? "active" : ""}" data-shop="${shop.id}">${shop.name}</button>`
+      ).join("");
+
+      shopPillsEl.querySelectorAll(".shop-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeShopId = btn.dataset.shop;
+          renderShopSelector();
+          renderCuratedMeals();
+          shopProductsListEl.innerHTML = "";
+          shopFetchStatusEl.textContent = "";
+        });
+      });
+    }
+
+    function renderCuratedMeals() {
+      const shop = UK_SHOPS.find((s) => s.id === activeShopId);
+      mealsHeadingEl.textContent = `Quick Low-FODMAP Meals at ${shop.name}`;
+      const meals = CURATED_UK_MEALS[activeShopId] || [];
+
+      mealsListEl.innerHTML = meals
+        .map(
+          (m) => `
+          <div class="meal-item">
+            <h3>${escapeHtml(m.title)} <span class="badge badge-shop" style="font-weight:500;">${escapeHtml(m.aisle)}</span></h3>
+            <p class="small">${escapeHtml(m.items)}</p>
+            <p class="muted small" style="margin-top:3px;">💡 ${escapeHtml(m.note)}</p>
+          </div>`
+        )
+        .join("");
+    }
+
+    document.getElementById("btn-fetch-shop").addEventListener("click", fetchSafeProductsForShop);
+
+    async function fetchSafeProductsForShop() {
+      const shop = UK_SHOPS.find((s) => s.id === activeShopId);
+      shopFetchStatusEl.textContent = `Searching Open Food Facts UK for ${shop.name} physical store products...`;
+      shopProductsListEl.innerHTML = "";
+
+      const fields = "code,product_name,brands,stores_tags,ingredients_text,ingredients,labels_tags,quantity,serving_size,serving_quantity,nutriments,categories_tags";
+      const urls = [
+        `https://world.openfoodfacts.org/api/v2/search?countries_tags=en:united-kingdom&stores_tags=${shop.offStores}&stores_tags=-ocado,-amazon&fields=${fields}&page_size=45&sort_by=unique_scans_n`,
+        `https://world.openfoodfacts.org/api/v2/search?countries_tags=en:united-kingdom&brands_tags=${shop.offBrands}&stores_tags=-ocado,-amazon&fields=${fields}&page_size=45&sort_by=unique_scans_n`
+      ];
+
+      try {
+        const responses = await Promise.all(urls.map((u) => fetch(u).then((r) => r.json())));
+        const mergedMap = new Map();
+        for (const r of responses) {
+          for (const p of r.products || []) {
+            if (p.code && p.product_name && p.ingredients_text) mergedMap.set(p.code, p);
+          }
+        }
+
+        const greenItems = [];
+        const amberItems = [];
+        for (const p of mergedMap.values()) {
+          const meta = {
+            offIngredients: p.ingredients || [],
+            servingSize: p.serving_size || "",
+            servingQuantity: p.serving_quantity ? parseFloat(p.serving_quantity) : null,
+            nutriments: p.nutriments || {},
+            categoriesTags: p.categories_tags || [],
+            productName: p.product_name || "",
+            quantity: p.quantity || ""
+          };
+          const analysis = analyzeIngredientsSync(p.ingredients_text, p.labels_tags, meta);
+          if (analysis.level === "green") greenItems.push({ product: p, analysis });
+          else if (analysis.level === "amber") amberItems.push({ product: p, analysis });
+        }
+
+        if (greenItems.length === 0 && amberItems.length === 0) {
+          shopFetchStatusEl.textContent = `No screened packaged items returned for ${shop.name} right now—try scanning packets in-store!`;
+          return;
+        }
+
+        shopFetchStatusEl.textContent = `Found ${greenItems.length} Low FODMAP (Green) items and ${amberItems.length} items needing verification at ${shop.name}. Tap any item to inspect.`;
+
+        shopProductsListEl.innerHTML = [...greenItems, ...amberItems]
+          .slice(0, 25)
+          .map(({ product, analysis }) => {
+            const isGreen = analysis.level === "green";
+            const badge = isGreen ? "badge-green" : "badge-amber";
+            const limit = analysis.limitingPortion;
+            const label = isGreen ? (limit ? "Low FODMAP (Portion Limit)" : "Low FODMAP") : "Tap to Check Online";
+
+            let portionNote = "";
+            if (limit) {
+              if (limit.maxProductGrams && limit.maxUnits && limit.unitInfo) {
+                const plural = limit.maxUnits === 1 ? limit.unitInfo.unitWord : `${limit.unitInfo.unitWord}s`;
+                portionNote = `<div class="small" style="color:var(--green); font-weight:700; margin-top:2px;">Max ${limit.maxUnits} ${escapeHtml(plural)} (~${Math.floor(limit.maxProductGrams)}g) per meal</div>`;
+              } else if (limit.maxProductGrams) {
+                portionNote = `<div class="small" style="color:var(--green); font-weight:700; margin-top:2px;">Max ${Math.floor(limit.maxProductGrams)}g of product per meal</div>`;
+              } else {
+                portionNote = `<div class="small" style="color:var(--green); font-weight:700; margin-top:2px;">${escapeHtml(limit.label)}: ${escapeHtml(limit.maxPortion)}</div>`;
+              }
+            }
+
+            return `
+              <div class="product-row" style="cursor:pointer;" onclick="lookupBarcode('${escapeHtml(product.code)}'); document.querySelector('nav.bottom-nav button[data-tab=tab-scan]').click();">
+                <div>
+                  <div style="font-weight:600; font-size:0.92rem;">${escapeHtml(product.product_name)}</div>
+                  <div class="muted small">${escapeHtml(product.brands || shop.name)} • Code: ${escapeHtml(product.code)}</div>
+                  ${portionNote}
+                </div>
+                <span class="badge ${badge}" style="flex-shrink:0;">${label}</span>
+              </div>`;
+          })
+          .join("");
+      } catch {
+        shopFetchStatusEl.textContent = "Error querying Open Food Facts. Please try again.";
+      }
+    }
+
+    function getHistory() { return loadJson(HISTORY_KEY, []); }
+
+    function saveToHistory(record) {
+      const history = getHistory().filter((item) => item.code !== record.code || item.code === "OCR");
+      history.unshift(record);
+      saveJson(HISTORY_KEY, history.slice(0, 30));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const history = getHistory();
+      const el = document.getElementById("history-list");
+      if (!history.length) {
+        el.innerHTML = `<p class="muted small">No scans yet. Scan a barcode or packet label to build your history.</p>`;
+        return;
+      }
+
+      el.innerHTML = history
+        .map((item) => {
+          const badge = item.analysis.level === "green" ? "badge-green" : item.analysis.level === "amber" ? "badge-amber" : "badge-red";
+          const label = item.analysis.level === "green" ? "LOW FODMAP" : item.analysis.level === "amber" ? "UNCERTIFIED" : "NOT LOW FODMAP";
+          return `
+            <div class="product-row" style="cursor:pointer;" onclick="reopenHistoryItem(${item.timestamp})">
+              <div>
+                <div style="font-weight:600; font-size:0.92rem;">${escapeHtml(item.name)}</div>
+                <div class="muted small">${escapeHtml(item.brands || "Label Scan")} ${item.shops?.length ? "• " + escapeHtml(item.shops.join(", ")) : ""}</div>
+              </div>
+              <span class="badge ${badge}" style="flex-shrink:0;">${label}</span>
+            </div>`;
+        })
+        .join("");
+    }
+
+    window.reopenHistoryItem = function (timestamp) {
+      const item = getHistory().find((h) => h.timestamp === timestamp);
+      if (!item) return;
+      document.querySelector('nav.bottom-nav button[data-tab="tab-scan"]').click();
+      renderScanResult(item);
+    };
+
+    document.getElementById("btn-clear-history").addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+    });
+
+    function updateCacheStatsUI() {
+      const el = document.getElementById("cache-stats");
+      if (!el) return;
+      const dbCount = openFodmapIndex.size;
+      const onlineCount = Object.keys(onlineIngredientCache || {}).length;
+      el.textContent = `Cached online data: ${dbCount} open FODMAP food entries + ${onlineCount} auto-researched ingredients.`;
+    }
+
+    document.getElementById("btn-clear-cache").addEventListener("click", async () => {
+      localStorage.removeItem(ONLINE_CACHE_KEY);
+      localStorage.removeItem(OPEN_DB_CACHE_KEY);
+      onlineIngredientCache = {};
+      await loadOpenFodmapDatabases(true);
+      updateCacheStatsUI();
+    });
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    renderShopSelector();
+    renderCuratedMeals();
+    renderHistory();
+    updateCacheStatsUI();
+    initApp();
+  </script>
+</body>
+</html>
+```
